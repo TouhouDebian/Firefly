@@ -116,7 +116,9 @@ const requestDeepSeek = async ({ apiKey, model, messages }) => {
 					},
 					body: JSON.stringify({
 						model,
-						messages,
+						messages: attempt === 2
+							? [messages[0], messages.at(-1)]
+							: messages,
 						response_format: { type: "json_object" },
 						thinking: { type: "disabled" },
 						max_tokens: attempt === 0 ? 768 : 1200,
@@ -131,7 +133,10 @@ const requestDeepSeek = async ({ apiKey, model, messages }) => {
 				failure = "invalid_json";
 				const result = await upstream.json();
 				const choice = result?.choices?.[0];
-				if (choice?.finish_reason === "length") failure = "truncated";
+				if (choice?.finish_reason === "length") {
+					failure = "truncated";
+					throw new Error(failure);
+				}
 				else if (!choice?.message?.content?.trim()) failure = "empty";
 				return parseModelReply(choice?.message?.content);
 			}
@@ -164,7 +169,14 @@ const parseModelReply = (content) => {
 		/^```(?:json)?\s*|\s*```$/gi,
 		"",
 	);
-	const parsed = JSON.parse(normalized);
+	let parsed;
+	try {
+		parsed = JSON.parse(normalized);
+	} catch (error) {
+		// A complete plain-text answer is usable, but never show partial JSON.
+		if (!normalized || /^[{[<"`]/.test(normalized)) throw error;
+		return { reply: cleanText(normalized, 700), mood: "curious" };
+	}
 	const reply = cleanText(parsed?.reply, 700);
 	const mood = ALLOWED_MOODS.has(parsed?.mood) ? parsed.mood : "curious";
 	if (!reply) throw new Error("Empty model reply");
@@ -243,6 +255,13 @@ export async function onRequestPost(context) {
 				}))
 				.filter((entry) => entry.content)
 		: [];
+	// Drop the local greeting and keep prior replies in the requested JSON format.
+	while (history[0]?.role === "assistant") history.shift();
+	for (const turn of history) {
+		if (turn.role === "assistant") {
+			turn.content = JSON.stringify({ reply: turn.content, mood: "curious" });
+		}
+	}
 
 	if (!message) {
 		return jsonResponse(
