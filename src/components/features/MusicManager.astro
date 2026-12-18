@@ -361,6 +361,7 @@ const managerConfigStr = JSON.stringify({
                 if (ver !== loadVersion) return; // stale, discard
                 if (e.name === 'AbortError') return; // interrupted by new load
                 console.warn('Autoplay blocked:', e);
+                syncRoom("播放受阻，请点击重试");
                 emitPlayState(false, true);
             });
         } else {
@@ -415,6 +416,7 @@ const managerConfigStr = JSON.stringify({
             }).catch(function (e) {
                 if (e.name === 'AbortError') return;
                 console.warn('Playback failed:', e);
+                syncRoom("播放受阻，请点击重试");
             });
         } else {
             audio.pause();
@@ -632,6 +634,42 @@ const managerConfigStr = JSON.stringify({
     }
 
     // ── Public API ───────────────────────────────────────────
+    // Bind once with the persistent player, including pages inserted by Swup.
+    function syncRoom(event) {
+        var status = document.getElementById("music-status");
+        if (!status) return;
+        var track = state.playlist[state.currentIndex];
+        if (!track) return;
+        var label = typeof event === "string" ? event : audio.error ? "播放失败，请点击重试" :
+            audio.paused ? "已暂停" : audio.readyState < 3 ? "加载中" : "正在播放";
+        status.hidden = false;
+        status.textContent = label + " · " + track.name;
+        document.querySelectorAll("button[data-track]").forEach(function (button) {
+            var current = Number(button.dataset.track) === state.currentIndex;
+            button.toggleAttribute("data-current", current);
+            button.setAttribute("aria-pressed", String(current && !audio.paused));
+            button.querySelector(".track-time").textContent = current ?
+                (label === "已暂停" ? formatTime(audio.currentTime) : label) : "";
+        });
+    }
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest("button[data-track]");
+        if (!button) return;
+        var index = Number(button.dataset.track);
+        if (!state.initialized) init();
+        if (index === state.currentIndex && audio.src && !audio.error) togglePlay();
+        else loadTrack(index, true);
+        syncRoom();
+    });
+    ["playing", "waiting", "pause", "error"].forEach(function (event) {
+        audio.addEventListener(event, syncRoom);
+    });
+    audio.addEventListener("timeupdate", function () {
+        var time = document.querySelector("button[data-current] .track-time");
+        if (time && !audio.paused && audio.readyState >= 3) time.textContent = formatTime(audio.currentTime);
+    });
+    document.addEventListener("swup:contentReplaced", syncRoom);
+
     window.__fireflyMusic = {
         init: init,
         getState: function () {

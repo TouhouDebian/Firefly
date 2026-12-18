@@ -7,6 +7,7 @@ import { url } from "@/utils/url-utils";
 <MainGridLayout title="音乐室">
 	<div class="card-base p-6 mb-4">
 		<h1 class="text-2xl font-bold text-90">音乐室</h1>
+		<p id="music-status" role="status" class="text-sm text-(--primary) mt-2" hidden></p>
 		<p class="mt-2 text-60">東方フィルハーモニー交響楽団</p>
 		<nav class="mt-4 flex gap-3">
 			{albums.map(a => <a class="btn-regular px-4 py-2 rounded-full" href={"#album-"+a.title[0]}>{a.title}</a>)}
@@ -27,15 +28,16 @@ import { url } from "@/utils/url-utils";
 					class="w-full flex items-center gap-3 text-left rounded-lg py-3 px-2 text-75 hover:bg-(--btn-regular-bg)">
 					<span class="text-50 tabular-nums">{String(j+1).padStart(2,"0")}</span>
 					<span class="flex-1">{name}</span>
-					<Icon name="material-symbols:play-arrow-rounded" class="text-2xl text-(--primary)" />
+					<span class="track-time text-sm tabular-nums"></span>
+					<Icon name="material-symbols:play-arrow-rounded" class="track-play text-2xl text-(--primary)" />
+					<Icon name="material-symbols:pause-rounded" class="track-pause text-2xl text-(--primary)" />
 				</button>
 			))}
 		</section>
 	))}
 </MainGridLayout>
-<script>
-	document.addEventListener("click", (event) => {
-		const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>("button[data-track]");
-		if (button) (window as Window & { __fireflyMusic?: { playTrackByIndex(index: number): void } }).__fireflyMusic?.playTrackByIndex(Number(button.dataset.track));
-	});
-</script>
+<style>
+	button[data-current] { background: var(--btn-regular-bg); color: var(--primary); }
+	button:not([aria-pressed="true"]) .track-pause,
+	button[aria-pressed="true"] .track-play { display: none; }
+</style>
