@@ -1503,12 +1503,18 @@ const voiceData = Object.fromEntries(
 						body: JSON.stringify(payload),
 						signal: controller.signal,
 					});
-					if (!response.ok) throw new Error(`AI unavailable (${response.status})`);
+					if (!response.ok) {
+						const failure = await response.json().catch(() => null);
+						lastError = new Error(`AI unavailable (${response.status})`);
+						if (failure?.retryable === false || response.status < 500 || failure?.offline) break;
+						throw lastError;
+					}
 					const result = await response.json();
 					if (!result?.reply) throw new Error("Empty AI reply");
 					return result;
 				} catch (error) {
 					lastError = error;
+					if (controller.signal.aborted) break;
 					if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 450));
 				} finally {
 					window.clearTimeout(timeout);

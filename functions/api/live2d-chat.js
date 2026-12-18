@@ -94,11 +94,13 @@ const sleep = (milliseconds) =>
 const RETRYABLE_UPSTREAM_STATUSES = new Set([408, 409, 425, 429]);
 
 const requestDeepSeek = async ({ apiKey, model, messages }) => {
-	let lastError;
-
-	for (let attempt = 0; attempt < 2; attempt += 1) {
+	const deadline = Date.now() + 34_000;
+	for (let attempt = 0; attempt < 3; attempt += 1) {
 		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), 18_000);
+		const timeout = setTimeout(() => controller.abort(), Math.min(16_000, deadline - Date.now()));
+		let failure = "network";
+		let retryable = true;
+		let delay = 500 * 2 ** attempt + Math.random() * 300;
 
 		try {
 			const upstream = await fetch(
@@ -113,7 +115,8 @@ const requestDeepSeek = async ({ apiKey, model, messages }) => {
 						model,
 						messages,
 						response_format: { type: "json_object" },
-						max_tokens: 360,
+						thinking: { type: "disabled" },
+						max_tokens: attempt === 0 ? 768 : 1200,
 						temperature: 0.75,
 						stream: false,
 					}),
@@ -122,27 +125,35 @@ const requestDeepSeek = async ({ apiKey, model, messages }) => {
 			);
 
 			if (upstream.ok) {
+				failure = "invalid_json";
 				const result = await upstream.json();
-				return parseModelReply(result?.choices?.[0]?.message?.content);
+				const choice = result?.choices?.[0];
+				if (choice?.finish_reason === "length") failure = "truncated";
+				else if (!choice?.message?.content?.trim()) failure = "empty";
+				return parseModelReply(choice?.message?.content);
 			}
 
-			lastError = new Error(`DeepSeek returned HTTP ${upstream.status}`);
-			if (
-				!RETRYABLE_UPSTREAM_STATUSES.has(upstream.status) &&
-				upstream.status < 500
-			) {
-				break;
+			failure = `http_${upstream.status}`;
+			retryable = RETRYABLE_UPSTREAM_STATUSES.has(upstream.status) || upstream.status >= 500;
+			const retryAfter = upstream.headers.get("retry-after");
+			if (retryAfter) {
+				const ms = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+				if (Number.isFinite(ms)) delay = Math.max(delay, ms);
 			}
-		} catch (error) {
-			lastError = error;
+			await upstream.body?.cancel();
+		} catch {
+			if (controller.signal.aborted) failure = "timeout";
 		} finally {
 			clearTimeout(timeout);
 		}
 
-		if (attempt === 0) await sleep(500);
+		// Log only stable categories, never prompts, credentials or raw response bodies.
+		console.warn("Live2D upstream attempt failed", { attempt: attempt + 1, failure });
+		if (!retryable || attempt === 2 || Date.now() + delay + 2000 > deadline) {
+			throw new Error(failure);
+		}
+		await sleep(delay);
 	}
-
-	throw lastError ?? new Error("DeepSeek request failed");
 };
 
 const parseModelReply = (content) => {
@@ -283,7 +294,7 @@ export async function onRequestPost(context) {
 			language,
 		});
 		return jsonResponse(
-			{ offline: true, error: "AI service unavailable" },
+			{ offline: true, error: "AI service unavailable", retryable: false },
 			502,
 			corsHeaders,
 		);
