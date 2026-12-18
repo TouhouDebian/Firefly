@@ -63,7 +63,12 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 			// 主页横幅主标题字体大小
 			titleSize: "4.5rem",
 			// 主页横幅副标题
-			subtitle: ["幻想乡的 Debian", "Touhou Project · Linux · Music"],
+			subtitle: [
+				"幻想乡的Debian",
+				"TouhouDebian",
+				"幻想郷のデビアン",
+				"Touhou Project · Linux · Music",
+			],
 			// 主页横幅副标题字体大小
 			subtitleSize: "1.5rem",
 			typewriter: {
