@@ -1342,9 +1342,42 @@ const voiceData = Object.fromEntries(
 			throw lastError || new Error("AI unavailable");
 		};
 
+		const getMusicContext = () => {
+			const state = window.__fireflyMusic?.getState?.();
+			if (!state?.track?.name || state.error) return null;
+			return {
+				name: state.track.name,
+				artist: state.track.artist || "",
+				playing: state.isPlaying,
+				paused: !state.isPlaying && state.currentTime > 0,
+			};
+		};
+
+		const nowPlayingReply = (music) => {
+			const en = getCurrentLanguage() === "en";
+			if (!music) return en ? "No track is loaded yet." : "播放器还没有载入曲目。";
+			const artist = music.artist ? " · " + music.artist : "";
+			if (en) {
+				const state = music.playing ? "Now playing" : music.paused ? "Paused" : "Not playing. Selected";
+				return state + ": " + music.name + artist;
+			}
+			const state = music.playing ? "正在播放" : music.paused ? "已暂停，当前曲目是" : "还没开始播放，当前选中的是";
+			return state + "《" + music.name + "》" + artist + "。";
+		};
+
 		const sendChatMessage = async (input) => {
 			const text = String(input ?? "").trim().slice(0, 600);
 			if (!text || chatPending) return;
+			const music = getMusicContext();
+			const question = text.toLowerCase().replace(/[\s？?！!。.'’]/g, "");
+			if (/^(?:(?:请问)?(?:现在|当前|正在|这会儿)?(?:正在|在)?(?:播放|放|听)(?:着)?的?(?:是)?(?:什么|哪首|哪一首)(?:音乐|歌曲|曲子|歌|曲|bgm)?|这首(?:音乐|歌|曲子)叫什么(?:名字)?|whatsplaying(?:now|rightnow)?|what(?:song|music|track)isplaying(?:now|rightnow)?)(?:呀|啊|呢|吗)?$/i.test(question)) {
+				const reply = nowPlayingReply(music);
+				addChatMessage("user", text);
+				addChatMessage("assistant", reply);
+				chatHistory.push({ role: "user", content: text }, { role: "assistant", content: reply });
+				showSpokenText(reply, music?.playing ? "happy" : "curious");
+				return;
+			}
 			const request = {};
 			chatPending = request;
 			setChatMode("checking");
@@ -1361,6 +1394,7 @@ const voiceData = Object.fromEntries(
 						language: getCurrentLanguage(),
 						history: requestHistory,
 						article: getArticleContext(),
+						music,
 					}, request);
 				if (chatPending !== request) return;
 				const reply = String(result.reply).slice(0, 700);
