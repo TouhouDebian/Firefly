@@ -1,21 +1,5 @@
 /* Layout 基础布局样式（从 Layout.astro 内联 <style is:global> 迁出） */
 
-/* Keep equal gutters and scale Live2D down on compact desktops. */
-@media (min-width: 1024px) {
-  :root {
-    --model-width: clamp(110px, 25vw - 200px, 230px);
-    --model-space: calc(var(--model-width) + max(12px, 1.2vw));
-  }
-  body #live2d-widget:not(.live2d-hidden):not(.live2d-error) {
-    width: var(--model-width);
-    height: calc(var(--model-width) * 1.5);
-  }
-  #content-panel-inner, #top-row {
-    max-width: min(var(--page-width), calc(100% - 2 * var(--model-space)));
-    margin-inline: auto;
-  }
-}
-
 @layer components {
   /* 内容面板：单一 top 属性定位（--content-top 由模式/首页/设备在解析期解析） */
   .content-panel {
