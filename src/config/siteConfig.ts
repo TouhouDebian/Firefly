@@ -45,7 +45,7 @@ export const siteConfig: SiteConfig = {
 	title: "THDeb",
 
 	// 站点副标题
-	subtitle: "幻想乡的 Debian",
+	subtitle: "幻想乡的Debian",
 
 	// 站点 URL
 	site_url: "https://blog.thdeb.us.ci",
