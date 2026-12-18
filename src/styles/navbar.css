@@ -323,6 +323,12 @@ body.wallpaper-transparent #navbar-wrapper #navbar[data-full-width="true"] > div
     display: none;
 }
 @container nav-links (width < 40rem) {
+    .desktop-links > .dropdown-container {
+        flex: 1;
+        display: grid;
+        justify-items: center;
+        margin-inline: 0;
+    }
     .desktop-links .nav-entry {
         width: min(2.75rem, 13cqi);
         padding-inline: 0;
