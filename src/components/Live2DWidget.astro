@@ -1,0 +1,2690 @@
+---
+import { Icon } from "astro-icon/components";
+import live2dMessages from "../live2d/messages/messages.json";
+import voiceManifest from "../live2d/messages/voices.json";
+import { url } from "../utils/url-utils";
+
+const modelOptions = [
+	{
+		id: "akyuu",
+		name: "Akyuu",
+		path: "/model/Akyuu/object_live2d_098_901.asset/object_live2d_098_901.asset.model3.json",
+	},
+	{
+		id: "alice",
+		name: "Alice",
+		path: "/model/Alice/object_live2d_014_101.asset/object_live2d_014_101.asset.model3.json",
+	},
+	{
+		id: "cirno",
+		name: "Cirno",
+		path: "/model/Cirno/object_live2d_005_101.asset/object_live2d_005_101.asset.model3.json",
+	},
+	{
+		id: "cirno-event",
+		name: "Cirno (Event)",
+		path: "/model/Cirno (Event)/object_live2d_005_501.asset/object_live2d_005_501.asset.model3.json",
+	},
+	{
+		id: "flandre",
+		name: "Flandre",
+		path: "/model/Flandre/object_live2d_011_101.asset/object_live2d_011_101.asset.model3.json",
+	},
+	{
+		id: "flandre-event",
+		name: "Flandre (Event)",
+		path: "/model/Flandre (Event)/object_live2d_011_501.asset/object_live2d_011_501.asset.model3.json",
+	},
+	{
+		id: "koishi",
+		name: "Koishi",
+		path: "/model/Koishi/object_live2d_054_101.asset/object_live2d_054_101.asset.model3.json",
+	},
+	{
+		id: "marisa",
+		name: "Marisa",
+		path: "/model/Marisa/object_live2d_002_101.asset/object_live2d_002_101.asset.model3.json",
+	},
+	{
+		id: "mystia",
+		name: "Mystia",
+		path: "/model/Mystia/object_live2d_025_101.asset/object_live2d_025_101.asset.model3.json",
+	},
+	{
+		id: "reimu",
+		name: "Reimu",
+		path: "/model/Reimu/object_live2d_001_101.asset/object_live2d_001_101.asset.model3.json",
+	},
+	{
+		id: "reisen",
+		name: "Reisen",
+		path: "/model/Reisen/object_live2d_028_101.asset/object_live2d_028_101.asset.model3.json",
+	},
+	{
+		id: "reisen-event",
+		name: "Reisen (Event)",
+		path: "/model/Reisen (Event)/object_live2d_028_501.asset/object_live2d_028_501.asset.model3.json",
+	},
+	{
+		id: "remilia",
+		name: "Remilia",
+		path: "/model/Remilia/object_live2d_010_101.asset/object_live2d_010_101.asset.model3.json",
+	},
+	{
+		id: "remilia-event",
+		name: "Remilia (Event)",
+		path: "/model/Remilia (Event)/object_live2d_010_501.asset/object_live2d_010_501.asset.model3.json",
+	},
+	{
+		id: "suika",
+		name: "Suika",
+		path: "/model/Suika/object_live2d_023_101.asset/object_live2d_023_101.asset.model3.json",
+	},
+	{
+		id: "youmu",
+		name: "Youmu",
+		path: "/model/Youmu/object_live2d_019_101.asset/object_live2d_019_101.asset.model3.json",
+	},
+	{
+		id: "youmu-event",
+		name: "Youmu (Event)",
+		path: "/model/Youmu (Event)/object_live2d_019_501.asset/object_live2d_019_501.asset.model3.json",
+	},
+	{
+		id: "yuyuko",
+		name: "Yuyuko",
+		path: "/model/Yuyuko/object_live2d_020_101.asset/object_live2d_020_101.asset.model3.json",
+	},
+];
+
+const modelData = modelOptions.map((model) => ({
+	...model,
+	path: encodeURI(url(model.path)),
+}));
+const voiceData = Object.fromEntries(
+	Object.entries(voiceManifest).map(([text, voices]) => [
+		text,
+		Object.fromEntries(
+			Object.entries(voices).map(([voice, file]) => [
+				voice,
+				url(`/audio/live2d/${file}`),
+			]),
+		),
+	]),
+);
+---
+
+<div id="live2d-widget" aria-label="Live2D model">
+	<button id="live2d-toggle" type="button" aria-label="Hide Live2D model">
+		<span aria-hidden="true">×</span>
+	</button>
+	<button id="live2d-reset" type="button" aria-label="Reset Live2D position">
+		R
+	</button>
+	<button id="live2d-chat-toggle" type="button" aria-label="Open Live2D chat" aria-expanded="false">
+		<span aria-hidden="true">💬</span>
+	</button>
+	<button id="live2d-voice-toggle" type="button" aria-label="开启油库里语音 / Enable Yukkuri voice" title="开启油库里语音 / Enable Yukkuri voice" aria-pressed="false">
+		<span class="voice-off"><Icon name="material-symbols:volume-off-rounded" /></span>
+		<span class="voice-on" hidden><Icon name="material-symbols:volume-up-rounded" /></span>
+	</button>
+	<select id="live2d-model-select" aria-label="Select Live2D model">
+		{modelOptions.map((model) => (
+			<option value={model.id} selected={model.id === "flandre"}>
+				{model.name}
+			</option>
+		))}
+	</select>
+	<canvas id="live2d-canvas"></canvas>
+	<div id="live2d-status" aria-live="polite">Live2D loading</div>
+	<div id="live2d-bubble" aria-live="polite"></div>
+	<section id="live2d-chat-panel" aria-label="Live2D chat" hidden>
+		<header id="live2d-chat-header">
+			<strong id="live2d-chat-name">Flandre</strong>
+			<span id="live2d-chat-state" data-mode="checking">AI</span>
+			<button id="live2d-chat-close" type="button" aria-label="Close Live2D chat">×</button>
+		</header>
+		<div id="live2d-chat-log" role="log" aria-live="polite"></div>
+		<form id="live2d-chat-form">
+			<input
+				id="live2d-chat-input"
+				type="text"
+				maxlength="600"
+				autocomplete="off"
+				placeholder="和她聊聊，或请她解读本文"
+				aria-label="Message"
+			/>
+			<button id="live2d-chat-send" type="submit" aria-label="Send message">↑</button>
+		</form>
+	</section>
+	<div id="live2d-credits">
+		<a
+			id="live2d-credit"
+			href="https://github.com/n0099/TouhouCannonBall-Live2d-Models/tree/main/Flandre"
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			Live2D
+		</a>
+		<a
+			id="live2d-author-credit"
+			href="https://x.com/Creamzenzai666"
+			target="_blank"
+			rel="noopener noreferrer"
+			aria-label="Original artist on X"
+			title="Original artist"
+		>
+			𝕏
+		</a>
+	</div>
+</div>
+
+<style>
+	#live2d-widget {
+		position: fixed;
+		left: max(0.75rem, env(safe-area-inset-left));
+		bottom: max(0.75rem, env(safe-area-inset-bottom));
+		z-index: 60;
+		width: clamp(150px, 15vw, 230px);
+		height: clamp(225px, 24.5vw, 345px);
+		pointer-events: none;
+		opacity: 0.78;
+		transform: translateY(0.75rem);
+		touch-action: none;
+		user-select: none;
+		transition:
+			opacity 0.35s ease,
+			transform 0.35s ease;
+	}
+
+	#live2d-widget.live2d-dragging,
+	#live2d-widget.live2d-ready {
+		opacity: 0.92;
+		transform: translateY(0);
+	}
+
+	#live2d-widget.live2d-dragging {
+		transition: opacity 0.2s ease;
+	}
+
+	#live2d-widget.live2d-tapped {
+		animation: live2d-tap-pulse 0.26s ease;
+	}
+
+	#live2d-widget.live2d-error {
+		width: 8.5rem;
+		height: 3rem;
+		opacity: 0.82;
+		transform: translateY(0);
+	}
+
+	#live2d-widget.live2d-hidden {
+		width: 2.5rem;
+		height: 2.5rem;
+		opacity: 0.72;
+		transform: translateY(0);
+	}
+
+	#live2d-canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: auto;
+		cursor: grab;
+	}
+
+	#live2d-widget.live2d-dragging #live2d-canvas {
+		cursor: grabbing;
+	}
+
+	#live2d-status {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		transform: translate(-50%, -50%);
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.42);
+		padding: 0.25rem 0.625rem;
+		color: rgba(255, 255, 255, 0.84);
+		font-size: 0.68rem;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	#live2d-widget.live2d-ready #live2d-status {
+		display: none;
+	}
+
+	#live2d-bubble {
+		position: absolute;
+		left: 0.25rem;
+		bottom: calc(100% + 0.35rem);
+		max-width: min(15rem, 80vw);
+		border: 1px solid rgba(255, 255, 255, 0.28);
+		border-radius: 0.75rem;
+		background: color-mix(in oklch, var(--card-bg) 86%, transparent);
+		box-shadow: 0 0.5rem 1.75rem rgba(0, 0, 0, 0.18);
+		color: rgba(0, 0, 0, 0.9);
+		font-size: 0.78rem;
+		line-height: 1.45;
+		opacity: 0;
+		padding: 0.55rem 0.75rem;
+		pointer-events: none;
+		transform: translateY(0.4rem);
+		transition:
+			opacity 0.2s ease,
+			transform 0.2s ease;
+		width: max-content;
+		z-index: 80;
+	}
+
+	:global(.dark) #live2d-bubble {
+		color: rgba(255, 255, 255, 0.9);
+	}
+
+	#live2d-bubble.live2d-bubble-active {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	#live2d-toggle,
+	#live2d-reset,
+	#live2d-chat-toggle,
+	#live2d-voice-toggle,
+	#live2d-model-select,
+	#live2d-credits {
+		position: absolute;
+		pointer-events: auto;
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+
+	#live2d-widget:hover #live2d-toggle,
+	#live2d-widget:hover #live2d-reset,
+	#live2d-widget:hover #live2d-chat-toggle,
+	#live2d-widget:hover #live2d-voice-toggle,
+	#live2d-widget:hover #live2d-model-select,
+	#live2d-widget:hover #live2d-credits {
+		opacity: 1;
+	}
+
+	#live2d-widget.live2d-hidden #live2d-canvas,
+	#live2d-widget.live2d-hidden #live2d-status,
+	#live2d-widget.live2d-hidden #live2d-bubble,
+	#live2d-widget.live2d-hidden #live2d-reset,
+	#live2d-widget.live2d-hidden #live2d-chat-toggle,
+	#live2d-widget.live2d-hidden #live2d-voice-toggle,
+	#live2d-widget.live2d-hidden #live2d-chat-panel,
+	#live2d-widget.live2d-hidden #live2d-model-select,
+	#live2d-widget.live2d-hidden #live2d-credits {
+		display: none;
+	}
+
+	#live2d-widget.live2d-hidden #live2d-toggle {
+		top: 0;
+		right: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 1;
+		font-size: 0.72rem;
+		font-weight: 700;
+	}
+
+	#live2d-toggle {
+		top: 0.25rem;
+		right: 0.25rem;
+	}
+
+	#live2d-reset {
+		top: 0.25rem;
+		right: 2.1rem;
+	}
+
+	#live2d-chat-toggle {
+		top: 0.25rem;
+		right: 3.95rem;
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.45);
+		color: white;
+		font-size: 0.72rem;
+		line-height: 1;
+	}
+
+	#live2d-chat-toggle[aria-expanded="true"] {
+		opacity: 1;
+		background: color-mix(in oklch, var(--primary) 72%, rgba(0, 0, 0, 0.45));
+	}
+
+	#live2d-voice-toggle {
+		top: 0.25rem;
+		right: 5.8rem;
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.45);
+		color: white;
+		display: grid;
+		place-items: center;
+	}
+	#live2d-voice-toggle[aria-pressed="true"],
+	#live2d-voice-toggle:focus-visible { opacity: 1; }
+	#live2d-voice-toggle span[hidden] { display: none; }
+
+	#live2d-model-select {
+		top: 2.1rem;
+		right: 0.25rem;
+		max-width: min(8.5rem, calc(100% - 0.5rem));
+		border-radius: 999px;
+		border: 0;
+		background: rgba(0, 0, 0, 0.45);
+		color: white;
+		font-size: 0.68rem;
+		padding: 0.25rem 1.4rem 0.25rem 0.55rem;
+	}
+
+	#live2d-model-select option {
+		color: black;
+	}
+
+	#live2d-toggle,
+	#live2d-reset {
+		width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.45);
+		color: white;
+		font-size: 0.85rem;
+		line-height: 1;
+	}
+
+	#live2d-chat-panel {
+		position: absolute;
+		left: calc(100% + 0.6rem);
+		bottom: 0.25rem;
+		display: grid;
+		grid-template-rows: auto minmax(7rem, 1fr) auto;
+		width: min(21rem, calc(100vw - 2rem));
+		height: min(25rem, calc(100vh - 2rem));
+		max-height: 25rem;
+		overflow: hidden;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		border-radius: 1rem;
+		background: rgba(18, 24, 32, 0.96);
+		box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.25);
+		color: rgba(255, 255, 255, 0.9);
+		backdrop-filter: blur(18px);
+		pointer-events: auto;
+		user-select: text;
+		z-index: 90;
+	}
+
+	#live2d-chat-panel[hidden] {
+		display: none;
+	}
+
+	#live2d-widget.live2d-chat-left #live2d-chat-panel {
+		left: auto;
+		right: calc(100% + 0.6rem);
+	}
+
+	#live2d-chat-header {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 0.75rem;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+		font-size: 0.78rem;
+	}
+
+	#live2d-chat-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	#live2d-chat-state {
+		margin-left: auto;
+		border-radius: 999px;
+		background: rgba(148, 163, 184, 0.18);
+		padding: 0.15rem 0.45rem;
+		color: rgba(255, 255, 255, 0.68);
+		font-size: 0.65rem;
+	}
+
+	#live2d-chat-state[data-mode="online"] {
+		color: #16a34a;
+	}
+
+	#live2d-chat-state[data-mode="offline"] {
+		color: #f59e0b;
+	}
+
+	#live2d-chat-close {
+		display: grid;
+		place-items: center;
+		width: 1.45rem;
+		height: 1.45rem;
+		border-radius: 999px;
+		font-size: 1rem;
+		line-height: 1;
+	}
+
+	#live2d-chat-log {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		overflow-y: auto;
+		padding: 0.75rem;
+		font-size: 0.76rem;
+		line-height: 1.5;
+	}
+
+	:global(.live2d-chat-message) {
+		max-width: 88%;
+		border-radius: 0.8rem;
+		padding: 0.48rem 0.65rem;
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+
+	:global(.live2d-chat-message[data-role="assistant"]) {
+		align-self: flex-start;
+		background: rgba(255, 255, 255, 0.09);
+	}
+
+	:global(.live2d-chat-message[data-role="user"]) {
+		align-self: flex-end;
+		background: color-mix(in oklch, var(--primary) 36%, rgba(255, 255, 255, 0.08));
+	}
+
+	#live2d-chat-form {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.45rem;
+		padding: 0.65rem;
+		border-top: 1px solid rgba(255, 255, 255, 0.1);
+	}
+
+	#live2d-chat-input {
+		min-width: 0;
+		border: 1px solid rgba(255, 255, 255, 0.22);
+		border-radius: 0.7rem;
+		background: rgba(0, 0, 0, 0.22);
+		padding: 0.48rem 0.65rem;
+		color: rgba(255, 255, 255, 0.92);
+		font-size: 0.75rem;
+		outline: none;
+	}
+
+	#live2d-chat-input:focus {
+		border-color: var(--primary);
+	}
+
+	#live2d-chat-input::placeholder {
+		color: rgba(255, 255, 255, 0.48);
+	}
+
+	#live2d-chat-send {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.7rem;
+		background: var(--primary);
+		color: white;
+		font-weight: 700;
+	}
+
+	#live2d-chat-send:disabled,
+	#live2d-chat-input:disabled {
+		opacity: 0.55;
+	}
+
+	#live2d-credits {
+		left: 50%;
+		bottom: 0;
+		transform: translateX(-50%);
+		display: flex;
+		align-items: center;
+		gap: 0.2rem;
+	}
+
+	#live2d-credit,
+	#live2d-author-credit {
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.42);
+		padding: 0.125rem 0.5rem;
+		color: rgba(255, 255, 255, 0.82);
+		font-size: 0.68rem;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	#live2d-author-credit {
+		display: grid;
+		place-items: center;
+		width: 1.35rem;
+		height: 1.35rem;
+		padding: 0;
+		font-size: 0.76rem;
+	}
+
+	@media (max-width: 1023px) {
+		#live2d-widget {
+			display: none;
+		}
+	}
+
+	@keyframes live2d-tap-pulse {
+		0% {
+			filter: brightness(1);
+		}
+
+		50% {
+			filter: brightness(1.12);
+		}
+
+		100% {
+			filter: brightness(1);
+		}
+	}
+</style>
+
+<script
+	is:inline
+	define:vars={{
+		live2dMessages,
+		modelData,
+		voiceData,
+		yukkuriBase: url("/vendor/yukkuri/"),
+	}}
+>
+	(() => {
+		const widget = document.getElementById("live2d-widget");
+		const canvas = document.getElementById("live2d-canvas");
+		const toggle = document.getElementById("live2d-toggle");
+		const reset = document.getElementById("live2d-reset");
+		const chatToggle = document.getElementById("live2d-chat-toggle");
+		const voiceToggle = document.getElementById("live2d-voice-toggle");
+		const chatPanel = document.getElementById("live2d-chat-panel");
+		const chatClose = document.getElementById("live2d-chat-close");
+		const chatName = document.getElementById("live2d-chat-name");
+		const chatState = document.getElementById("live2d-chat-state");
+		const chatLog = document.getElementById("live2d-chat-log");
+		const chatForm = document.getElementById("live2d-chat-form");
+		const chatInput = document.getElementById("live2d-chat-input");
+		const chatSend = document.getElementById("live2d-chat-send");
+		const select = document.getElementById("live2d-model-select");
+		const status = document.getElementById("live2d-status");
+		const bubble = document.getElementById("live2d-bubble");
+
+		if (!widget || !canvas || !toggle || !reset || !chatToggle || !chatPanel || !chatClose || !chatName || !chatState || !chatLog || !chatForm || !chatInput || !chatSend || !select || !status || !bubble || window.matchMedia("(max-width: 1023px)").matches) {
+			return;
+		}
+
+		const globalStateKey = "__thdebLive2D";
+		const globalState = window[globalStateKey] ?? (window[globalStateKey] = {});
+		if (globalState.initialized && globalState.widget === widget) {
+			globalState.recover?.();
+			return;
+		}
+		globalState.initialized = true;
+		globalState.widget = widget;
+
+		const positionStorageKey = "live2d-position";
+		const modelStorageKey = "live2d-model";
+		const defaultModelId = "flandre";
+		const legacyDefaultModelIds = new Set(["remilia-event"]);
+		const modelsById = new Map(modelData.map((model) => [model.id, model]));
+			const preservedDefaultPoseModelIds = new Set([
+				"koishi",
+				"marisa",
+				"reimu",
+				"reisen",
+				"youmu-event",
+				"yuyuko",
+			]);
+			const stableSleeveModelIds = new Set(["akyuu"]);
+			const characterPoseMotionPreferences = {
+				akyuu: [[10, 11, 12, 13, 14, 15]],
+				alice: [[30, 31, 32, 33, 34, 35]],
+				cirno: [
+					[10, 11, 12, 13, 14, 15],
+					[40, 41, 42, 43, 44, 45],
+					[50, 51, 52, 53, 54, 55],
+				],
+				"cirno-event": [
+					[10, 11, 12, 13, 14, 15],
+					[40, 41, 42, 43, 44, 45],
+					[50, 51, 52, 53, 54, 55],
+				],
+				flandre: [
+					[50, 51, 52, 53, 54, 55],
+					[20, 21, 22, 23, 24, 25],
+					[40, 41, 42, 43, 44, 45],
+				],
+				"flandre-event": [
+					[20, 21, 22, 23, 24, 25],
+					[40, 41, 42, 43, 44, 45],
+					[50, 51, 52, 53, 54, 55],
+				],
+				mystia: [
+					[30, 31, 32, 33, 34, 35],
+					[40, 41, 42, 43, 44, 45],
+					[20, 21, 22, 23, 24, 25],
+				],
+				remilia: [[50, 51, 52, 53, 54, 55]],
+				"remilia-event": [[40, 41, 42, 43, 44, 45]],
+				"reisen-event": [[10, 11, 12, 13, 14, 15]],
+				suika: [
+					[30, 31, 32, 33, 34, 35],
+					[20, 21, 22, 23, 24, 25],
+					[10, 11, 12, 13, 14, 15],
+				],
+				youmu: [
+					[30, 31, 32, 33, 34, 35],
+					[40, 41, 42, 43, 44, 45],
+					[20, 21, 22, 23, 24, 25],
+				],
+			};
+		const characterIdleProfiles = {
+			akyuu: {
+				bodyY: -0.08,
+				bodyZ: 0.04,
+				angleZ: 0.02,
+				eyeSmile: 0.06,
+				mouthForm: 0.03,
+				accessoryScale: 0.7,
+			},
+			alice: {
+				bodyY: -0.1,
+				bodyZ: 0.06,
+				angleZ: -0.04,
+				mouthForm: 0.04,
+				dollScale: 0.34,
+				dollSpeechScale: 0.36,
+				accessoryScale: 0.85,
+			},
+			cirno: {
+				bodyY: 0.16,
+				bodyZ: -0.08,
+				angleZ: -0.08,
+				eyeSmile: 0.12,
+				mouthForm: 0.18,
+				wingScale: 0.9,
+			},
+			"cirno-event": {
+				bodyY: 0.16,
+				bodyZ: -0.08,
+				angleZ: -0.08,
+				eyeSmile: 0.12,
+				mouthForm: 0.18,
+				wingScale: 0.9,
+			},
+			flandre: {
+				bodyY: 0.12,
+				bodyZ: 0.12,
+				angleZ: 0.08,
+				eyeSmile: 0.18,
+				cheek: 0.04,
+				mouthForm: 0.14,
+				wingScale: 1.12,
+			},
+			"flandre-event": {
+				bodyY: 0.12,
+				bodyZ: 0.12,
+				angleZ: 0.08,
+				eyeSmile: 0.18,
+				cheek: 0.04,
+				mouthForm: 0.14,
+				wingScale: 1.12,
+			},
+			koishi: {
+				bodyX: 0.05,
+				bodyY: 0.08,
+				bodyZ: 0.1,
+				angleZ: 0.08,
+				eyeSmile: 0.14,
+				mouthForm: 0.1,
+				accessoryScale: 0.82,
+			},
+			marisa: {
+				bodyY: 0.18,
+				bodyZ: -0.1,
+				angleZ: -0.06,
+				eyeSmile: 0.1,
+				mouthForm: 0.18,
+				accessoryScale: 0.9,
+			},
+			mystia: {
+				bodyY: 0.08,
+				bodyZ: 0.06,
+				eyeSmile: 0.1,
+				mouthForm: 0.14,
+				earScale: 1.08,
+				wingScale: 1.02,
+			},
+			reimu: {
+				bodyY: -0.08,
+				bodyZ: 0.04,
+				angleZ: 0.02,
+				eyeSmile: 0.08,
+				mouthForm: 0.04,
+				accessoryScale: 0.75,
+			},
+			reisen: {
+				bodyY: -0.06,
+				bodyZ: 0.05,
+				angleZ: 0.03,
+				cheek: 0.03,
+				mouthForm: -0.02,
+				earScale: 1.18,
+				accessoryScale: 0.75,
+			},
+			"reisen-event": {
+				bodyY: -0.06,
+				bodyZ: 0.05,
+				angleZ: 0.03,
+				cheek: 0.03,
+				mouthForm: -0.02,
+				earScale: 1.18,
+				accessoryScale: 0.75,
+			},
+			remilia: {
+				bodyY: 0.14,
+				bodyZ: -0.1,
+				angleZ: -0.04,
+				eyeSmile: 0.08,
+				mouthForm: 0.15,
+				wingScale: 1.05,
+			},
+			"remilia-event": {
+				bodyY: 0.14,
+				bodyZ: -0.1,
+				angleZ: -0.04,
+				eyeSmile: 0.08,
+				mouthForm: 0.15,
+				wingScale: 1.05,
+			},
+			suika: {
+				bodyY: 0.04,
+				bodyZ: 0.16,
+				angleZ: 0.1,
+				eyeSmile: 0.16,
+				mouthForm: 0.2,
+				accessoryScale: 1.05,
+			},
+			youmu: {
+				bodyX: -0.05,
+				bodyY: -0.02,
+				bodyZ: -0.03,
+				angleZ: -0.02,
+				mouthForm: 0.02,
+				accessoryScale: 0.7,
+			},
+			"youmu-event": {
+				bodyX: -0.05,
+				bodyY: -0.02,
+				bodyZ: -0.03,
+				angleZ: -0.02,
+				mouthForm: 0.02,
+				accessoryScale: 0.7,
+			},
+			yuyuko: {
+				bodyY: 0.04,
+				bodyZ: 0.07,
+				angleZ: 0.04,
+				eyeSmile: 0.14,
+				mouthForm: 0.08,
+				wispScale: 1.12,
+				accessoryScale: 0.9,
+			},
+		};
+		const speechProfiles = [
+			{
+				mood: "curious",
+				duration: 3200,
+				cheek: 0.15,
+				eyeSmile: 0,
+				mouthForm: 0.25,
+				mouthOpen: 0.42,
+				brows: { y: 0.55, form: 0.18, angle: 0.2 },
+				gesture: { bodyX: -1.1, bodyY: 0.7, bodyZ: -0.7, wing: 0.7, handL: 0.55, handR: 0.35 },
+			},
+			{
+				mood: "happy",
+				duration: 3400,
+				cheek: 0.35,
+				eyeSmile: 0.85,
+				mouthForm: 0.75,
+				mouthOpen: 0.55,
+				brows: { y: 0.28, form: 0.35, angle: 0 },
+				gesture: { bodyX: 0.7, bodyY: -0.8, bodyZ: 0.8, wing: 1.1, handL: 0.2, handR: 0.75 },
+			},
+			{
+				mood: "cute",
+				duration: 3600,
+				cheek: 0.9,
+				eyeSmile: 1,
+				mouthForm: 0.65,
+				mouthOpen: 0.38,
+				brows: { y: 0.2, form: 0.45, angle: 0 },
+				gesture: { bodyX: 0.8, bodyY: 0.6, bodyZ: 1, wing: 1.2, handL: 0.7, handR: 0.7 },
+			},
+			{
+				mood: "cute",
+				duration: 3600,
+				cheek: 0.85,
+				eyeSmile: 1,
+				mouthForm: 0.62,
+				mouthOpen: 0.38,
+				brows: { y: 0.2, form: 0.45, angle: 0 },
+				gesture: { bodyX: 0.7, bodyY: -0.5, bodyZ: -1, wing: 1, handL: 0.65, handR: 0.45 },
+			},
+			{
+				mood: "annoyed",
+				duration: 3000,
+				cheek: 0.55,
+				eyeSmile: 0,
+				mouthForm: -0.55,
+				mouthOpen: 0.9,
+				brows: { y: -0.55, form: -0.45, angle: -0.8 },
+				gesture: { bodyX: -1.1, bodyY: -0.7, bodyZ: 1.2, wing: 1.4, handL: 1.15, handR: 1.15 },
+			},
+			{
+				mood: "shy",
+				duration: 3400,
+				cheek: 1,
+				eyeSmile: 0.35,
+				mouthForm: 0.2,
+				mouthOpen: 0.75,
+				brows: { y: 0.5, form: -0.15, angle: 0.55 },
+				gesture: { bodyX: -0.7, bodyY: 1, bodyZ: -1.1, wing: 0.9, handL: -0.25, handR: 0.35 },
+			},
+			{
+				mood: "proud",
+				duration: 3600,
+				cheek: 0.45,
+				eyeSmile: 0.75,
+				mouthForm: 0.9,
+				mouthOpen: 0.68,
+				brows: { y: 0.35, form: 0.2, angle: 0.1 },
+				gesture: { bodyX: 1, bodyY: 0, bodyZ: 0.8, wing: 1.4, handL: 0.9, handR: 0.25 },
+			},
+		];
+		let live2dLoaded = false;
+		let live2dLoading = false;
+		let live2dRuntimeReady = false;
+		let live2dApp = null;
+		let live2dModel = null;
+		let resizeModel = null;
+		let modelLoadId = 0;
+		let dragState = null;
+		let bubbleTimer = 0;
+		let expressionUntil = 0;
+		let blushUntil = 0;
+		let blinkUntil = 0;
+		let nextBlinkAt = performance.now() + 2400;
+			let idleStartedAt = performance.now();
+			let handPartLock = null;
+			let neutralHandPartLock = null;
+			let poseParameterLock = null;
+			let neutralPoseParameterLock = null;
+			let poseStartedAt = performance.now();
+			let lastInteractionAt = 0;
+			let activeSpeechProfile = null;
+			let speechProfileUntil = 0;
+			let speechProfileStartedAt = 0;
+			let gestureSeed = 0;
+			let currentModelId = defaultModelId;
+			const pointerFocus = {
+				x: 0,
+				y: 0,
+				targetX: 0,
+				targetY: 0,
+				lastAt: 0,
+			};
+
+			const bottomOffset = 12;
+			const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+			const getDefaultPosition = () => ({
+			x: Math.max(12, window.innerWidth * 0.012),
+			bottom: bottomOffset,
+		});
+
+		const clampPosition = (x, bottom = bottomOffset) => {
+			const margin = 8;
+			const maxX = Math.max(margin, window.innerWidth - widget.offsetWidth - margin);
+			const maxBottom = Math.max(
+				margin,
+				window.innerHeight - widget.offsetHeight - margin,
+			);
+			return {
+				x: Math.min(Math.max(x, margin), maxX),
+				bottom: Math.min(Math.max(bottom, margin), maxBottom),
+			};
+		};
+
+		const setPosition = (x, bottom = bottomOffset, shouldStore = true) => {
+			const position = clampPosition(x, bottom);
+			widget.style.left = `${position.x}px`;
+			widget.style.top = "auto";
+			widget.style.right = "auto";
+			widget.style.bottom = `${position.bottom}px`;
+			if (shouldStore) {
+				localStorage.setItem(positionStorageKey, JSON.stringify(position));
+			}
+		};
+
+		const restorePosition = () => {
+			try {
+				const stored = JSON.parse(localStorage.getItem(positionStorageKey) || "null");
+				if (
+					stored &&
+					typeof stored.x === "number"
+				) {
+					const storedBottom =
+						typeof stored.bottom === "number" ? stored.bottom : bottomOffset;
+					setPosition(stored.x, storedBottom, false);
+					return;
+				}
+			} catch {
+				localStorage.removeItem(positionStorageKey);
+			}
+			const position = getDefaultPosition();
+			setPosition(position.x, position.bottom, false);
+		};
+
+		const setHidden = (hidden) => {
+			if (hidden) stopVoice();
+			widget.classList.toggle("live2d-hidden", hidden);
+			toggle.textContent = hidden ? "L2D" : "×";
+			toggle.setAttribute(
+				"aria-label",
+				hidden ? "Show Live2D model" : "Hide Live2D model",
+			);
+			localStorage.setItem("live2d-hidden", hidden ? "true" : "false");
+			restorePosition();
+		};
+
+		const setStatus = (message) => {
+			status.textContent = message;
+		};
+
+		const getCurrentLanguage = () => {
+			const pageLanguage = document.documentElement.dataset.language;
+			if (pageLanguage === "en" || pageLanguage === "zh") return pageLanguage;
+			return localStorage.getItem("language") === "en" ? "en" : "zh";
+		};
+
+		const estimateSpeechDuration = (text) => {
+			const normalized = String(text ?? "").trim();
+			const compact = normalized.replace(/\s+/g, "");
+			const cjkCount =
+				compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g)?.length ?? 0;
+			const latinWordCount =
+				normalized.match(/[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*/g)?.length ?? 0;
+			const punctuationCount =
+				compact.match(/[，。！？、；：,.!?;:~～]/g)?.length ?? 0;
+			const otherCount = Math.max(0, compact.length - cjkCount - punctuationCount);
+			const speechUnits =
+				cjkCount * 1.35 +
+				latinWordCount * 2.1 +
+				otherCount * 0.45 +
+				punctuationCount * 0.55;
+			return Math.round(Math.min(6200, Math.max(1300, 700 + speechUnits * 150)));
+		};
+
+		const activateSpeechProfile = (messageIndex, text, mood = null) => {
+			const moodProfile = mood
+				? speechProfiles.find((profile) => profile.mood === mood)
+				: null;
+			const baseProfile =
+				moodProfile ?? speechProfiles[messageIndex % speechProfiles.length] ?? speechProfiles[0];
+			const duration = estimateSpeechDuration(text);
+			const profile = { ...baseProfile, duration };
+			const now = performance.now();
+			activeSpeechProfile = profile;
+			speechProfileStartedAt = now;
+			speechProfileUntil = now + profile.duration;
+			gestureSeed = Math.random() * Math.PI * 2;
+			expressionUntil = Math.max(expressionUntil, speechProfileUntil);
+			blushUntil = Math.max(blushUntil, now + profile.cheek * profile.duration);
+			return profile;
+		};
+
+		let voiceEnabled = false;
+		let voiceContext;
+		let voiceAnalyser;
+		let voiceSamples;
+		let voiceMouth = 0;
+		let voiceGeneration = 0;
+		let voiceBlobUrl;
+		let synthResources;
+		let synthInstance;
+		let synthVoice;
+		let synthEnglish;
+		let synthConverter;
+		let synthQueue = Promise.resolve();
+		const loadEnglishConverter = () => synthConverter ??= window.yukkuri.createK2K(`${yukkuriBase}small_dic.zip`).catch((error) => {
+			synthConverter = null;
+			throw error;
+		});
+		const letterReadings = ["エー", "ビー", "シー", "ディー", "イー", "エフ", "ジー", "エイチ", "アイ", "ジェー", "ケー", "エル", "エム", "エヌ", "オー", "ピー", "キュー", "アール", "エス", "ティー", "ユー", "ブイ", "ダブリュー", "エックス", "ワイ", "ゼット"];
+		const safeKana = (text) => String(text)
+			.replace(/[a-z]/gi, (letter) => letterReadings[letter.toLowerCase().charCodeAt(0) - 97])
+			.replace(/[0-9]/g, (digit) => ["ゼロ", "イチ", "ニ", "サン", "ヨン", "ゴ", "ロク", "ナナ", "ハチ", "キュー"][Number(digit)])
+			.replace(/ヴ/g, "ブ")
+			.replace(/['’`]/g, "")
+			.replace(/[^\u3041-\u3096\u30a1-\u30faー]/gu, "、")
+			.replace(/、+/g, "、")
+			.replace(/(^|、)[ーッっ]+/g, "$1").replace(/^、|、$/g, "");
+		const loadSynthResources = () => synthResources ??= (async () => {
+			await new Promise((resolve, reject) => {
+				if (window.yukkuri) return resolve();
+				const script = document.createElement("script");
+				script.src = `${yukkuriBase}yukkuri-zh.dist.js`;
+				script.onload = resolve;
+				script.onerror = reject;
+				document.head.appendChild(script);
+			});
+			const response = await fetch(`${yukkuriBase}converter.tsv`);
+			if (!response.ok) throw new Error("Cannot load Yukkuri pronunciation map");
+			return response.text();
+		})().catch((error) => { synthResources = null; throw error; });
+		const joinVoiceWavs = (waves) => {
+			const parsed = waves.map((wave) => {
+				const bytes = wave instanceof Uint8Array ? wave : new Uint8Array(wave);
+				const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+				let format;
+				let data;
+				for (let offset = 12; offset + 8 <= bytes.length;) {
+					const id = String.fromCharCode(...bytes.subarray(offset, offset + 4));
+					const size = view.getUint32(offset + 4, true);
+					if (offset + 8 + size > bytes.length) throw new Error("Invalid speech WAV");
+					if (id === "fmt ") format = bytes.slice(offset + 8, offset + 24);
+					if (id === "data") data = bytes.slice(offset + 8, offset + 8 + size);
+					offset += 8 + size + (size % 2);
+				}
+				if (!format || !data) throw new Error("Missing speech WAV data");
+				return { format, data };
+			});
+			const length = parsed.reduce((sum, wave) => sum + wave.data.length, 0);
+			const output = new Uint8Array(44 + length);
+			const view = new DataView(output.buffer);
+			const tag = (offset, text) => output.set([...text].map((letter) => letter.charCodeAt(0)), offset);
+			tag(0, "RIFF"); view.setUint32(4, output.length - 8, true); tag(8, "WAVE");
+			tag(12, "fmt "); view.setUint32(16, 16, true); output.set(parsed[0].format, 20);
+			tag(36, "data"); view.setUint32(40, length, true);
+			let offset = 44;
+			for (const wave of parsed) {
+				if (!wave.format.every((value, index) => value === parsed[0].format[index])) throw new Error("Speech format changed");
+				output.set(wave.data, offset);
+				offset += wave.data.length;
+			}
+			return output;
+		};
+		const splitVoiceKana = (kana) => {
+			const parts = [];
+			for (const phrase of kana.split("、")) {
+				let remaining = phrase;
+				while (remaining) {
+					let end = Math.min(40, remaining.length);
+					while (end < remaining.length && /[ァィゥェォャュョぁぃぅぇぉゃゅょー]/.test(remaining[end])) end++;
+					parts.push(remaining.slice(0, end));
+					remaining = remaining.slice(end);
+				}
+			}
+			return parts;
+		};
+		const synthesizeVoice = (text, voice, generation) => {
+			const job = synthQueue.catch(() => {}).then(async () => {
+				if (generation !== voiceGeneration) return null;
+				const map = await loadSynthResources();
+				if (generation !== voiceGeneration) return null;
+				const english = getCurrentLanguage() === "en" || /[a-z]/i.test(text);
+				const converter = english ? await loadEnglishConverter() : null;
+				if (generation !== voiceGeneration) return null;
+				if (synthVoice !== voice || synthEnglish !== english) {
+					await synthInstance?.destroy();
+					synthInstance = null;
+					synthVoice = null;
+					synthInstance = await window.yukkuri.load(`${yukkuriBase}voices/${voice}.zip`, `${voice}/AquesTalk.dll`, {
+						wasmPath: `${yukkuriBase}voices/v86.wasm`, map,
+						k2k: { toKana: (value) => safeKana(converter && /[a-z]/i.test(value) ? converter.toKana(value) : value) },
+					});
+					synthVoice = voice;
+					synthEnglish = english;
+				}
+				if (generation !== voiceGeneration) return null;
+				const spoken = text.normalize("NFKC")
+					.replace(/https?:\/\/\S+/g, english ? "link" : "链接")
+					.replace(/[`*_#☆♪～]/g, "").slice(0, 240);
+				const kana = synthInstance.koe(spoken);
+				if (!kana) return null;
+				const waves = [];
+				for (const part of splitVoiceKana(kana)) {
+					if (generation !== voiceGeneration) return null;
+					try {
+						waves.push(await synthInstance.run(part, 100));
+					} catch (error) {
+						throw new Error(`Speech segment failed: ${error.message}`);
+					}
+				}
+				return joinVoiceWavs(waves);
+			});
+			synthQueue = job;
+			return job;
+		};
+		const voiceAudio = new Audio();
+		voiceAudio.preload = "none";
+		voiceAudio.volume = 0.65;
+		const stopVoice = () => {
+			voiceGeneration++;
+			voiceAudio.onended = null;
+			voiceAudio.onerror = null;
+			voiceAudio.onloadedmetadata = null;
+			voiceAudio.pause();
+			voiceAudio.removeAttribute("src");
+			voiceAudio.load();
+			if (voiceBlobUrl) URL.revokeObjectURL(voiceBlobUrl);
+			voiceBlobUrl = null;
+			voiceMouth = 0;
+			voiceToggle.removeAttribute("aria-busy");
+			voiceToggle.dataset.voiceState = voiceEnabled ? "ready" : "muted";
+		};
+		const playVoice = async (text) => {
+			if (!voiceEnabled || document.hidden) return;
+			const voice = currentModelId.replace(/-event$/, "") === "marisa" ? "f2" : "f1";
+			const generation = voiceGeneration;
+			let src = voiceData[text]?.[voice];
+			if (!src) {
+				voiceToggle.setAttribute("aria-busy", "true");
+				voiceToggle.dataset.voiceState = "loading";
+				voiceToggle.title = getCurrentLanguage() === "en" ? "Generating speech…" : "正在生成语音…";
+				try {
+					const wav = await synthesizeVoice(text, voice, generation);
+					if (!wav || generation !== voiceGeneration || !voiceEnabled || document.hidden) return;
+					voiceBlobUrl = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+					src = voiceBlobUrl;
+				} catch (error) {
+					console.warn("Yukkuri speech unavailable; keeping text reply", error);
+					if (generation === voiceGeneration) {
+						voiceToggle.removeAttribute("aria-busy");
+						voiceToggle.title = getCurrentLanguage() === "en" ? "Speech failed. Toggle voice to retry." : "语音生成失败，点击关闭后重新开启重试";
+						voiceToggle.dataset.voiceState = "error";
+					}
+					return;
+				}
+			}
+			voiceAudio.src = src;
+			voiceToggle.removeAttribute("aria-busy");
+			voiceToggle.title = "关闭油库里语音 / Mute Yukkuri voice";
+			voiceToggle.dataset.voiceState = "playing";
+			voiceAudio.onloadedmetadata = () => {
+				if (generation !== voiceGeneration) return;
+				const duration = voiceAudio.duration * 1000;
+				speechProfileUntil = performance.now() + duration;
+				window.clearTimeout(bubbleTimer);
+				bubbleTimer = window.setTimeout(() => bubble.classList.remove("live2d-bubble-active"), duration + 800);
+			};
+			voiceAudio.onended = () => {
+				if (generation !== voiceGeneration) return;
+				voiceMouth = 0;
+				voiceToggle.dataset.voiceState = "ready";
+				speechProfileUntil = performance.now();
+			};
+			voiceAudio.onerror = () => {
+				if (generation === voiceGeneration) console.warn("Yukkuri audio playback failed", voiceAudio.error);
+			};
+			void voiceContext?.resume().catch(() => {});
+			void voiceAudio.play().catch((error) => {
+				if (generation === voiceGeneration) {
+					console.warn("Yukkuri playback blocked", error);
+					stopVoice();
+				}
+			});
+		};
+		voiceToggle?.addEventListener("click", () => {
+			voiceEnabled = !voiceEnabled;
+			voiceToggle.setAttribute("aria-pressed", String(voiceEnabled));
+			const label = voiceEnabled ? "关闭油库里语音 / Mute Yukkuri voice" : "开启油库里语音 / Enable Yukkuri voice";
+			voiceToggle.title = label;
+			voiceToggle.setAttribute("aria-label", label);
+			voiceToggle.querySelector(".voice-off").hidden = voiceEnabled;
+			voiceToggle.querySelector(".voice-on").hidden = !voiceEnabled;
+			stopVoice();
+			if (!voiceEnabled) return;
+			const AudioContext = window.AudioContext;
+			if (AudioContext && !voiceContext) {
+				voiceContext = new AudioContext();
+				voiceAnalyser = voiceContext.createAnalyser();
+				voiceAnalyser.fftSize = 256;
+				voiceSamples = new Uint8Array(voiceAnalyser.fftSize);
+				voiceContext.createMediaElementSource(voiceAudio).connect(voiceAnalyser);
+				voiceAnalyser.connect(voiceContext.destination);
+			}
+			void voiceContext?.resume().catch(() => {});
+			showSpokenText(getCharacterGreeting(), "happy");
+		});
+		window.addEventListener("pagehide", stopVoice);
+		document.addEventListener("visibilitychange", () => { if (document.hidden) stopVoice(); });
+
+		const showSpokenText = (text, mood = null, messageIndex = 0) => {
+			stopVoice();
+			const normalized = String(text ?? "").trim();
+			if (!normalized) return;
+			bubble.textContent =
+				normalized.length > 170 ? `${normalized.slice(0, 167)}…` : normalized;
+			const profile = activateSpeechProfile(messageIndex, normalized, mood);
+			bubble.classList.add("live2d-bubble-active");
+			window.requestAnimationFrame(() => {
+				const bubbleRect = bubble.getBoundingClientRect();
+				const widgetRect = widget.getBoundingClientRect();
+				let offsetX = 0;
+
+				if (bubbleRect.left < 8) {
+					offsetX = 8 - bubbleRect.left;
+				} else if (bubbleRect.right > window.innerWidth - 8) {
+					offsetX = window.innerWidth - 8 - bubbleRect.right;
+				}
+
+				bubble.style.left = `${4 + offsetX}px`;
+				if (bubbleRect.top < 8) {
+					bubble.style.bottom = "auto";
+					bubble.style.top = `${Math.max(4, widgetRect.height * 0.08)}px`;
+				} else {
+					bubble.style.top = "auto";
+					bubble.style.bottom = "calc(100% + 0.35rem)";
+				}
+			});
+			window.clearTimeout(bubbleTimer);
+			bubbleTimer = window.setTimeout(() => {
+				bubble.classList.remove("live2d-bubble-active");
+			}, Math.max(3000, profile.duration + 800));
+			playVoice(normalized);
+			return profile;
+		};
+
+		const showBubble = (mood = null) => {
+			const messageIndex = Math.floor(Math.random() * live2dMessages.length);
+			const message = live2dMessages[messageIndex];
+			if (!message) return;
+			const text = message[getCurrentLanguage()] || message.zh;
+			return showSpokenText(text, mood, messageIndex);
+		};
+
+		const chatHistory = [];
+		let chatPending = false;
+		let welcomedCharacterId = null;
+
+		const characterGreetings = {
+			akyuu: {
+				zh: ["欢迎。我会把值得记录的内容认真写下来。"],
+				en: ["Welcome. I will carefully record anything worth remembering."],
+			},
+			alice: {
+				zh: ["请坐。想聊魔法、程序，还是这篇文章？"],
+				en: ["Have a seat. Shall we discuss magic, code, or this article?"],
+			},
+			cirno: {
+				zh: ["最强的我来了！什么问题都放马过来吧！"],
+				en: ["The strongest is here! Bring me any question!"],
+			},
+			flandre: {
+				zh: ["找到你啦☆ 今天想和我聊什么？"],
+				en: ["Found you☆ What shall we talk about today?"],
+			},
+			koishi: {
+				zh: ["咦，我们是刚刚才遇见的吗？来聊天吧。"],
+				en: ["Oh, did we only just meet? Come chat with me."],
+			},
+			marisa: {
+				zh: ["交给我吧，DA☆ZE！今天想研究什么？"],
+				en: ["Leave it to me, DA☆ZE! What are we researching today?"],
+			},
+			mystia: {
+				zh: ["欢迎光临♪ 想听歌，还是想聊点别的？"],
+				en: ["Welcome♪ Would you like a song, or shall we talk?"],
+			},
+			reimu: {
+				zh: ["今日もいい天気☆", "今天也是好天气呢☆", "欢迎来到博丽神社。今天想聊什么？"],
+				en: ["Nice weather again today☆", "Welcome to the Hakurei Shrine. What is on your mind?"],
+			},
+			reisen: {
+				zh: ["欢迎。我会认真听的，请慢慢说。"],
+				en: ["Welcome. I am listening, so take your time."],
+			},
+			remilia: {
+				zh: ["欢迎来到红魔馆。说说你今日的来意吧。"],
+				en: ["Welcome to the Scarlet Devil Mansion. Tell me what brings you here."],
+			},
+			suika: {
+				zh: ["来得正好！坐下来痛快地聊聊吧。"],
+				en: ["Perfect timing! Sit down and let us have a proper chat."],
+			},
+			youmu: {
+				zh: ["我已经准备好了。有什么任务请尽管说。"],
+				en: ["I am ready. Please tell me what needs to be done."],
+			},
+			yuyuko: {
+				zh: ["欢迎呀。边休息边慢慢聊吧。"],
+				en: ["Welcome. Let us relax and take our time talking."],
+			},
+		};
+
+		const chatCopy = {
+			zh: {
+				online: "在线",
+				offline: "离线",
+				checking: "AI",
+				placeholder: "和她聊聊，或请她解读本文",
+				welcome: "想聊什么？在文章页也可以让我解读当前内容。",
+				error: "DeepSeek 暂时不可用，我先用离线模式陪你。",
+			},
+			en: {
+				online: "Online",
+				offline: "Offline",
+				checking: "AI",
+				placeholder: "Chat or ask about this article",
+				welcome: "What would you like to talk about? I can also explain the current article.",
+				error: "DeepSeek is unavailable, so I have switched to offline mode.",
+			},
+		};
+
+		const getChatCopy = () => chatCopy[getCurrentLanguage()];
+
+		const setChatMode = (mode) => {
+			const copy = getChatCopy();
+			chatState.dataset.mode = mode;
+			chatState.textContent = copy[mode] || copy.checking;
+		};
+
+		const addChatMessage = (role, text) => {
+			const message = document.createElement("div");
+			message.className = "live2d-chat-message";
+			message.dataset.role = role;
+			message.textContent = String(text ?? "").trim();
+			chatLog.appendChild(message);
+			chatLog.scrollTop = chatLog.scrollHeight;
+		};
+
+		const getBaseCharacterId = (modelId = currentModelId) =>
+			String(modelId || defaultModelId).replace(/-event$/, "");
+
+		const getCharacterGreeting = (modelId = currentModelId) => {
+			const greetings = characterGreetings[getBaseCharacterId(modelId)]?.[getCurrentLanguage()];
+			const fallback = getChatCopy().welcome;
+			if (!Array.isArray(greetings) || greetings.length === 0) return fallback;
+			return greetings[Math.floor(Math.random() * greetings.length)] || fallback;
+		};
+
+		const welcomeCharacter = (modelId = currentModelId, speak = false) => {
+			const baseCharacterId = getBaseCharacterId(modelId);
+			const greeting = getCharacterGreeting(modelId);
+			addChatMessage("assistant", greeting);
+			chatHistory.splice(0, chatHistory.length, { role: "assistant", content: greeting });
+			welcomedCharacterId = baseCharacterId;
+			if (speak) showSpokenText(greeting, "happy");
+		};
+
+		const inferOfflineMood = (text) => {
+			const normalized = String(text ?? "").toLowerCase();
+			if (/谢谢|感谢|喜欢|开心|great|thanks|love|happy/.test(normalized)) return "happy";
+			if (/可爱|抱抱|摸摸|cute|hug/.test(normalized)) return "cute";
+			if (/生气|讨厌|烦|错了|angry|annoy|wrong/.test(normalized)) return "annoyed";
+			if (/害羞|秘密|悄悄|shy|secret/.test(normalized)) return "shy";
+			if (/厉害|最强|成功|赢|best|strong|win/.test(normalized)) return "proud";
+			return "curious";
+		};
+
+		const getOfflineReply = (input) => {
+			const messageIndex = Math.floor(Math.random() * live2dMessages.length);
+			const message = live2dMessages[messageIndex] ?? live2dMessages[0];
+			return {
+				reply: message?.[getCurrentLanguage()] || message?.zh || getChatCopy().error,
+				mood: inferOfflineMood(input),
+				messageIndex,
+			};
+		};
+
+		const getArticleContext = () => {
+			const root =
+				document.querySelector(".markdown-content") ??
+				document.querySelector(".prose[data-pagefind-body]");
+			if (!root) return null;
+			const language = getCurrentLanguage();
+			const section = root.querySelector(`.lang-${language}`) ?? root;
+			const clone = section.cloneNode(true);
+			clone.querySelectorAll("script, style, button, .anchor").forEach((node) => node.remove());
+			return {
+				title: document.querySelector("h1")?.textContent?.trim() || document.title,
+				text: clone.textContent?.replace(/\s+/g, " ").trim().slice(0, 7000) || "",
+			};
+		};
+
+		const syncChatDirection = () => {
+			const rect = widget.getBoundingClientRect();
+			widget.classList.toggle("live2d-chat-left", rect.left + rect.width / 2 > window.innerWidth / 2);
+		};
+
+		const openChat = () => {
+			chatPanel.hidden = false;
+			chatToggle.setAttribute("aria-expanded", "true");
+			syncChatDirection();
+			chatInput.placeholder = getChatCopy().placeholder;
+			if (welcomedCharacterId !== getBaseCharacterId()) {
+				welcomeCharacter();
+			}
+			window.setTimeout(() => chatInput.focus(), 0);
+		};
+
+		const closeChat = () => {
+			chatPanel.hidden = true;
+			chatToggle.setAttribute("aria-expanded", "false");
+		};
+
+		const requestOnlineReply = async (payload) => {
+			let lastError = null;
+			const apiUrl = window.location.hostname.endsWith(".github.io")
+				? "https://blog.thdeb.us.ci/api/live2d-chat"
+				: "/api/live2d-chat";
+			for (let attempt = 0; attempt < 2; attempt += 1) {
+				const controller = new AbortController();
+				const timeout = window.setTimeout(() => controller.abort(), 40_000);
+				try {
+					const response = await fetch(apiUrl, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(payload),
+						signal: controller.signal,
+					});
+					if (!response.ok) throw new Error(`AI unavailable (${response.status})`);
+					const result = await response.json();
+					if (!result?.reply) throw new Error("Empty AI reply");
+					return result;
+				} catch (error) {
+					lastError = error;
+					if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 450));
+				} finally {
+					window.clearTimeout(timeout);
+				}
+			}
+			throw lastError || new Error("AI unavailable");
+		};
+
+		const sendChatMessage = async (input) => {
+			const text = String(input ?? "").trim().slice(0, 600);
+			if (!text || chatPending) return;
+			chatPending = true;
+			setChatMode("checking");
+			chatInput.disabled = true;
+			chatSend.disabled = true;
+			addChatMessage("user", text);
+			const requestHistory = chatHistory.slice(-6);
+			chatHistory.push({ role: "user", content: text });
+
+			try {
+				const result = await requestOnlineReply({
+						message: text,
+						character: currentModelId,
+						language: getCurrentLanguage(),
+						history: requestHistory,
+						article: getArticleContext(),
+					});
+				const reply = String(result.reply).slice(0, 700);
+				const mood = String(result.mood || "curious");
+				setChatMode("online");
+				addChatMessage("assistant", reply);
+				chatHistory.push({ role: "assistant", content: reply });
+				showSpokenText(reply, mood);
+			} catch {
+				const fallback = getOfflineReply(text);
+				setChatMode("offline");
+				addChatMessage("assistant", `${getChatCopy().error}\n${fallback.reply}`);
+				chatHistory.push({ role: "assistant", content: fallback.reply });
+				showSpokenText(fallback.reply, fallback.mood, fallback.messageIndex);
+			} finally {
+				chatPending = false;
+				chatInput.disabled = false;
+				chatSend.disabled = false;
+				chatInput.focus();
+			}
+		};
+
+		const getSelectedModel = () => {
+			const storedModelId = localStorage.getItem(modelStorageKey);
+			if (legacyDefaultModelIds.has(storedModelId)) {
+				localStorage.removeItem(modelStorageKey);
+				return modelsById.get(defaultModelId) ?? modelData[0];
+			}
+			return modelsById.get(storedModelId) ?? modelsById.get(defaultModelId) ?? modelData[0];
+		};
+
+		const syncModelSelect = () => {
+			const selectedModel = getSelectedModel();
+			select.value = selectedModel.id;
+			chatName.textContent = selectedModel.name;
+		};
+
+		const loadScript = (src) =>
+			new Promise((resolve, reject) => {
+				const existing = document.querySelector(`script[src="${src}"]`);
+				if (existing) {
+					existing.addEventListener("load", resolve, { once: true });
+					existing.addEventListener("error", reject, { once: true });
+					if (existing.dataset.loaded === "true") resolve();
+					return;
+				}
+
+				const script = document.createElement("script");
+				script.src = src;
+				script.async = true;
+				script.onload = () => {
+					script.dataset.loaded = "true";
+					resolve();
+				};
+				script.onerror = reject;
+				document.head.appendChild(script);
+			});
+
+			const disposeModel = () => {
+				if (live2dModel) {
+					live2dApp?.stage.removeChild(live2dModel);
+					live2dModel.destroy();
+					live2dModel = null;
+				}
+				handPartLock = null;
+				neutralHandPartLock = null;
+				poseParameterLock = null;
+				neutralPoseParameterLock = null;
+				if (resizeModel) {
+					window.removeEventListener("resize", resizeModel);
+					resizeModel = null;
+				}
+				live2dLoaded = false;
+			};
+
+		const prepareRuntime = async () => {
+			if (live2dRuntimeReady) return true;
+			try {
+				await loadScript("https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js");
+				window.PIXI = PIXI;
+				await loadScript("https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js");
+				await loadScript("https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js");
+				live2dRuntimeReady = true;
+				return true;
+			} catch (error) {
+				widget.classList.add("live2d-error");
+				setStatus("Live2D CDN failed");
+				console.error("Live2D SDK failed to load:", error);
+				return false;
+			}
+		};
+
+		const getApp = () => {
+			if (!live2dApp) {
+				live2dApp = new PIXI.Application({
+					view: canvas,
+					autoStart: true,
+					backgroundAlpha: 0,
+					antialias: true,
+					autoDensity: true,
+					resolution: Math.min(window.devicePixelRatio || 1, 2),
+					resizeTo: widget,
+				});
+				const syncExpression = () => {
+					if (!live2dModel) return;
+
+					const now = performance.now();
+					const speechProfile =
+						activeSpeechProfile && now < speechProfileUntil
+							? activeSpeechProfile
+							: null;
+					const speechEase = getSpeechEase(now);
+					syncPoseParameterLock(live2dModel);
+					syncLiveliness(live2dModel, now, speechProfile, speechEase);
+					syncHandPartLock(live2dModel);
+
+					const expressionActive = now < expressionUntil;
+					const blushActive = now < blushUntil;
+					syncSpeechExpression(
+						live2dModel,
+						speechProfile,
+						speechEase,
+						expressionActive,
+						blushActive,
+					);
+				};
+				live2dApp.ticker.add(
+					syncExpression,
+					undefined,
+					(PIXI.UPDATE_PRIORITY?.LOW ?? 0) - 1,
+				);
+			}
+			return live2dApp;
+		};
+
+		const playTapMotion = (event) => {
+			setStatus("Live2D touched");
+			showBubble();
+			widget.classList.remove("live2d-tapped");
+			void widget.offsetWidth;
+			widget.classList.add("live2d-tapped");
+			openModelMouth();
+			if (isUpperModelTap(event)) {
+				blushUntil = performance.now() + 2800;
+			}
+			window.setTimeout(() => {
+				if (widget.classList.contains("live2d-ready")) {
+					setStatus("Live2D ready");
+				}
+			}, 900);
+		};
+
+		const resolveCubismId = (id) => {
+			try {
+				const framework =
+					window.Live2DCubismFramework?.CubismFramework ??
+					window.live2dcubismframework?.CubismFramework;
+				return framework?.getIdManager?.().getId?.(id) ?? id;
+			} catch {
+				return id;
+			}
+		};
+
+		const getCoreModel = (model) => model.internalModel?.coreModel;
+
+		const setModelParameter = (model, parameterIds, value) => {
+			const coreModel = getCoreModel(model);
+			for (const id of parameterIds) {
+				const cubismId = resolveCubismId(id);
+				try {
+					coreModel.setParameterValueById(cubismId, value);
+					continue;
+				} catch {
+					// Fall back to the low-level Cubism Core arrays below.
+				}
+
+				try {
+					const rawModel = coreModel?._model ?? coreModel?.model;
+					const ids = rawModel?.parameters?.ids ?? coreModel?._parameterIds;
+					const values =
+						rawModel?.parameters?.values ?? coreModel?._parameterValues;
+					const index = findCubismIdIndex(ids, id);
+					if (index >= 0 && values) values[index] = value;
+				} catch {
+					// Some models use a different parameter set.
+				}
+			}
+		};
+
+		const addModelParameter = (model, parameterIds, value, weight = 1) => {
+			const coreModel = getCoreModel(model);
+			for (const id of parameterIds) {
+				try {
+					coreModel.addParameterValueById(resolveCubismId(id), value, weight);
+				} catch {
+					// Additive liveliness is optional for models without this parameter.
+				}
+			}
+		};
+
+		const getCubismIdValue = (id) =>
+			String(id?._id ?? id?.id ?? id?._s ?? id?.s ?? id);
+
+		const findCubismIdIndex = (ids, targetId) => {
+			if (!ids) return -1;
+			return Array.from(ids).findIndex((id) => getCubismIdValue(id) === targetId);
+		};
+
+			const getIdleProfile = () =>
+				characterIdleProfiles[currentModelId] ??
+				characterIdleProfiles[defaultModelId] ??
+				{};
+
+			const getWidgetFacingDirection = () => {
+				const rect = widget.getBoundingClientRect();
+				return rect.left + rect.width / 2 < window.innerWidth / 2 ? 1 : -1;
+			};
+
+		const setModelPartOpacity = (model, partId, value) => {
+			const coreModel = getCoreModel(model);
+			const cubismId = resolveCubismId(partId);
+			try {
+				coreModel.setPartOpacityById(cubismId, value);
+				return;
+			} catch {
+				// Fall back to direct Cubism Core part opacity arrays.
+			}
+
+			try {
+				const rawModel = coreModel?._model ?? coreModel?.model;
+				const ids = rawModel?.parts?.ids ?? coreModel?._partIds;
+				const opacities = rawModel?.parts?.opacities ?? coreModel?._partOpacities;
+				const index = findCubismIdIndex(ids, partId);
+				if (index >= 0 && opacities) opacities[index] = value;
+			} catch {
+				// Leave the part untouched if this runtime does not expose it.
+			}
+		};
+
+			const easeInOut = (value) => {
+				const clamped = Math.min(1, Math.max(0, value));
+				return clamped * clamped * (3 - clamped * 2);
+			};
+
+			const getPoseBlend = (now = performance.now()) => {
+				const holdMs = 2100;
+				const transitionMs = 1100;
+				return easeInOut((now - poseStartedAt - holdMs) / transitionMs);
+			};
+
+			const syncHandPartLock = (model) => {
+				const poseBlend = getPoseBlend();
+				const activeHandPartLock =
+					poseBlend < 0.65 && neutralHandPartLock
+						? neutralHandPartLock
+						: handPartLock ?? neutralHandPartLock;
+				if (!activeHandPartLock) return;
+				for (const [partId, opacity] of activeHandPartLock) {
+					setModelPartOpacity(model, partId, opacity);
+				}
+			};
+
+			const syncPoseParameterLock = (model) => {
+				if (!poseParameterLock && !neutralPoseParameterLock) return;
+				const poseBlend = getPoseBlend();
+				const parameterIds = new Set([
+					...(neutralPoseParameterLock?.keys() ?? []),
+					...(poseParameterLock?.keys() ?? []),
+				]);
+				for (const parameterId of parameterIds) {
+					const neutralValue = neutralPoseParameterLock?.get(parameterId) ?? 0;
+					const poseValue = poseParameterLock?.get(parameterId) ?? neutralValue;
+					setModelParameter(
+						model,
+						[parameterId],
+						neutralValue + (poseValue - neutralValue) * poseBlend,
+					);
+				}
+			};
+
+		const getSpeechEase = (now) => {
+			if (!activeSpeechProfile || now >= speechProfileUntil) return 0;
+			const elapsed = now - speechProfileStartedAt;
+			const remaining = speechProfileUntil - now;
+			const fadeIn = Math.min(1, Math.max(0, elapsed / 220));
+			const fadeOut = Math.min(1, Math.max(0, remaining / 520));
+			return fadeIn * fadeOut;
+		};
+
+		const syncSpeechExpression = (
+			model,
+			profile,
+			ease,
+			expressionActive,
+			blushActive,
+		) => {
+			let mouthOpen = Math.max(
+				expressionActive ? 0.95 : 0,
+				profile ? profile.mouthOpen * ease : 0,
+			);
+			if (voiceAnalyser && !voiceAudio.paused) {
+				voiceAnalyser.getByteTimeDomainData(voiceSamples);
+				const energy = voiceSamples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / voiceSamples.length;
+				voiceMouth = voiceMouth * 0.4 + Math.min(1, Math.sqrt(energy) * 4) * 0.6;
+				mouthOpen = voiceMouth;
+			}
+			const idleProfile = getIdleProfile();
+			const idleExpressionWeight = profile ? Math.max(0, 1 - ease) : 1;
+			const eyeSmile = Math.max(
+				blushActive ? 0.85 : 0,
+				expressionActive ? 0.35 : 0,
+				profile ? profile.eyeSmile * ease : 0,
+				(idleProfile.eyeSmile ?? 0) * idleExpressionWeight,
+			);
+			const cheek = Math.max(
+				blushActive ? 1 : 0,
+				profile ? profile.cheek * ease : 0,
+				(idleProfile.cheek ?? 0) * idleExpressionWeight,
+			);
+			const mouthForm =
+				(profile ? profile.mouthForm * ease : 0) +
+				(idleProfile.mouthForm ?? 0) * idleExpressionWeight;
+			const brows = profile?.brows;
+			const idleBrows = idleProfile.brows;
+
+			setModelParameter(model, ["ParamMouthOpenY", "PARAM_MOUTH_OPEN_Y"], mouthOpen);
+			setModelParameter(model, ["ParamEyeLSmile", "ParamEyeRSmile"], eyeSmile);
+			setModelParameter(model, ["ParamCheek"], cheek);
+			setModelParameter(model, ["ParamMouthForm", "ParamMouthFormScale"], mouthForm);
+			setModelParameter(
+				model,
+				["ParamBrowLY", "ParamBrowRY"],
+				(brows?.y ?? 0) * ease +
+					(idleBrows?.y ?? 0) * idleExpressionWeight,
+			);
+			setModelParameter(
+				model,
+				["ParamBrowLForm", "ParamBrowRForm"],
+				(brows?.form ?? 0) * ease +
+					(idleBrows?.form ?? 0) * idleExpressionWeight,
+			);
+			setModelParameter(
+				model,
+				["ParamBrowLAngle", "ParamBrowRAngle"],
+				(brows?.angle ?? 0) * ease +
+					(idleBrows?.angle ?? 0) * idleExpressionWeight,
+			);
+		};
+
+		const syncAccessoryBreathing = (model, t, idleProfile) => {
+			const accessoryScale = idleProfile.accessoryScale ?? 1;
+			const dollScale = idleProfile.dollScale ?? accessoryScale;
+			const wingScale = idleProfile.wingScale ?? 0;
+			const earScale = idleProfile.earScale ?? accessoryScale;
+			const wispScale = idleProfile.wispScale ?? accessoryScale;
+			const soft = Math.sin(t * 0.64);
+			const slow = Math.sin(t * 0.42 + 0.6);
+			const offset = Math.sin(t * 0.78 + 1.1);
+			const tiny = Math.sin(t * 1.05 + 0.35);
+
+			addModelParameter(model, ["ParamDollX"], soft * 0.9 * dollScale, 0.26);
+			addModelParameter(model, ["ParamDollY"], offset * 0.82 * dollScale, 0.26);
+			addModelParameter(model, ["ParamDollAngleX"], slow * 1.45 * dollScale, 0.32);
+			addModelParameter(model, ["ParamDollAngleY"], soft * 1.15 * dollScale, 0.3);
+
+			if (wingScale > 0) {
+				const idleWing = Math.sin(t * 0.34 + 0.25) * 0.07 + Math.sin(t * 0.18) * 0.025;
+				const wingLift = Math.sin(t * 0.28 + 1.1) * 0.08;
+				const wingRotation = Math.sin(t * 0.22 + 0.6) * 0.075;
+				addModelParameter(
+					model,
+					[
+						"ParamWingLZ",
+						"ParamWingLEmoRotation",
+					"ParamWingL",
+					"ParamWingLRotation",
+						"ParamWingLOpen",
+					],
+					idleWing * wingScale,
+					0.11,
+				);
+				addModelParameter(
+					model,
+				[
+					"ParamWingRZ",
+					"ParamWingREmoRotation",
+					"ParamWingR",
+					"ParamWingRRotation",
+						"ParamWingROpen",
+					],
+					idleWing * wingScale,
+					0.11,
+				);
+				addModelParameter(model, ["ParamWingRotation"], wingRotation * wingScale, 0.08);
+				addModelParameter(model, ["ParamWingLY", "ParamWingRY"], wingLift * wingScale, 0.05);
+			}
+
+			addModelParameter(
+				model,
+				["ParamEarL", "ParamEarRAngleZ"],
+				tiny * 0.48 * earScale,
+				0.1,
+			);
+			addModelParameter(model, ["ParamEarR"], -tiny * 0.48 * earScale, 0.1);
+
+			if (!stableSleeveModelIds.has(currentModelId)) {
+				addModelParameter(
+					model,
+					[
+						"ParamLeftSleeveRotation",
+						"ParamLeftFrontSleeveRotation",
+						"ParamLeftSleeveFrontRotation",
+						"ParamLeftSleeveRotationZ",
+						"ParamLeftFrontSleeveRotationZ",
+						"ParamSleeveLeft",
+						"ParamSleeveLeftOpen",
+						"ParamSleeveMoveL",
+						"ParamSleeveZL",
+					],
+					soft * 0.1 * accessoryScale,
+					0.06,
+				);
+				addModelParameter(
+					model,
+					[
+						"ParamRightSleeveRotation",
+						"ParamRightFrontSleeveRotation",
+						"ParamRightSleeveFrontRotation",
+						"ParamRightSleeveRotationZ",
+						"ParamRightFrontSleeveRotationZ",
+						"ParamSleeveRight",
+						"ParamSleeveRightOpen",
+						"ParamSleeveMoveR",
+						"ParamSleeveZR",
+					],
+					-slow * 0.1 * accessoryScale,
+					0.06,
+				);
+				addModelParameter(
+					model,
+					["ParamSleeveLeftFrontAndBack", "ParamSleeveRightFrontAndBack"],
+					offset * 0.09 * accessoryScale,
+					0.05,
+				);
+			}
+
+			addModelParameter(model, ["ParamChainLShake"], soft * 0.44 * accessoryScale, 0.14);
+			addModelParameter(model, ["ParamChainRShake"], slow * 0.44 * accessoryScale, 0.14);
+
+			addModelParameter(model, ["ParamWillOTheWhisp1X"], soft * 0.58 * wispScale, 0.12);
+			addModelParameter(model, ["ParamWillOTheWhisp1Y"], offset * 0.48 * wispScale, 0.12);
+			addModelParameter(model, ["ParamWillOTheWhisp2X"], -slow * 0.54 * wispScale, 0.12);
+			addModelParameter(model, ["ParamWillOTheWhisp2Y"], soft * 0.42 * wispScale, 0.12);
+			addModelParameter(model, ["ParamWillOTheWhisp3X"], offset * 0.52 * wispScale, 0.12);
+			addModelParameter(model, ["ParamWillOTheWhisp3Y"], -slow * 0.45 * wispScale, 0.12);
+
+			addModelParameter(model, ["ParamEyeHiLightShake"], tiny * 0.1 * accessoryScale, 0.05);
+		};
+
+		const syncAkyuuLoweredArms = (model, speechEase) => {
+			if (currentModelId !== "akyuu") return;
+
+			const poseWeight = Math.max(0.38, 1 - speechEase * 0.55);
+			setModelPartOpacity(model, "PART_LEFT_ARM", 1);
+			setModelPartOpacity(model, "PART_RIGHT_ARM", 1);
+			setModelParameter(model, ["ParamLeftShoulderUp"], -12 * poseWeight);
+			setModelParameter(model, ["ParamRightShoulderUp"], -12 * poseWeight);
+			setModelParameter(model, ["ParamLeftArmRotation"], 10 * poseWeight);
+			setModelParameter(model, ["ParamRightArmRotation"], 12 * poseWeight);
+			setModelParameter(model, ["ParamLeftArmFrontRotation"], 2 * poseWeight);
+			setModelParameter(model, ["ParamRightArmFrontRotation"], 0);
+			setModelParameter(model, ["ParamLeftArmShoulderFrontAndBack"], 14 * poseWeight);
+			setModelParameter(model, ["ParamRightArmShoulderFrontAndBack"], 12 * poseWeight);
+			setModelParameter(model, ["ParamLeftHandGrip", "ParamRightHandGrip"], 0);
+		};
+
+		const syncLiveliness = (model, now, profile, speechEase) => {
+				const t = (now - idleStartedAt) / 1000;
+				const idleProfile = getIdleProfile();
+				const idlePoseWeight = Math.max(0.28, 1 - speechEase * 0.72);
+				const focusIsFresh = now - pointerFocus.lastAt < 2600;
+				const focusTargetX = focusIsFresh ? pointerFocus.targetX : 0;
+				const focusTargetY = focusIsFresh ? pointerFocus.targetY : 0;
+					pointerFocus.x += (focusTargetX - pointerFocus.x) * 0.16;
+					pointerFocus.y += (focusTargetY - pointerFocus.y) * 0.16;
+					const trackingWeight = Math.max(0.35, 1 - speechEase * 0.5);
+					const facingDirection = getWidgetFacingDirection();
+					setModelParameter(model, ["ParamBreath"], 0.5 + Math.sin(t * 1.25) * 0.18);
+					addModelParameter(model, ["ParamBodyAngleX"], (idleProfile.bodyX ?? 0) * idlePoseWeight, 0.22);
+					addModelParameter(model, ["ParamBodyAngleY"], (idleProfile.bodyY ?? 0) * idlePoseWeight, 0.22);
+					addModelParameter(model, ["ParamBodyAngleZ"], (idleProfile.bodyZ ?? 0) * idlePoseWeight, 0.22);
+					addModelParameter(model, ["ParamAngleZ"], (idleProfile.angleZ ?? 0) * idlePoseWeight, 0.2);
+					addModelParameter(model, ["ParamBodyAngleX"], facingDirection * 4.6 * idlePoseWeight, 0.3);
+					addModelParameter(model, ["ParamAngleX"], facingDirection * 12.5 * idlePoseWeight, 0.36);
+					addModelParameter(model, ["ParamBodyAngleY"], Math.sin(t * 0.34) * 0.35, 0.28);
+				addModelParameter(model, ["ParamBodyAngleZ"], Math.sin(t * 0.42) * 0.26, 0.24);
+				addModelParameter(model, ["ParamAngleZ"], Math.sin(t * 0.38) * 0.24, 0.2);
+				addModelParameter(model, ["ParamAngleX"], pointerFocus.x * 9.5 * trackingWeight, 0.48);
+				addModelParameter(model, ["ParamAngleY"], -pointerFocus.y * 6.5 * trackingWeight, 0.44);
+				addModelParameter(model, ["ParamEyeBallX"], pointerFocus.x * 0.68 * trackingWeight, 0.55);
+				addModelParameter(model, ["ParamEyeBallY"], -pointerFocus.y * 0.46 * trackingWeight, 0.48);
+				syncAccessoryBreathing(model, t, idleProfile);
+				syncAkyuuLoweredArms(model, speechEase);
+			if (profile) {
+				const wave =
+					Math.sin((now - speechProfileStartedAt) / 130 + gestureSeed) * 0.5 +
+					0.5;
+				const gesture = profile.gesture;
+				const pulse = (0.64 + wave * 0.2) * speechEase;
+
+				addModelParameter(model, ["ParamBodyAngleX"], gesture.bodyX * pulse, 0.32);
+				addModelParameter(model, ["ParamBodyAngleY"], gesture.bodyY * pulse, 0.32);
+				addModelParameter(model, ["ParamBodyAngleZ"], gesture.bodyZ * pulse, 0.32);
+				const wingWave =
+					Math.sin((now - speechProfileStartedAt) / 170 + gestureSeed) * 0.5 + 0.5;
+				const wingPulse = -gesture.wing * (0.42 + wingWave * 0.18) * speechEase;
+				addModelParameter(
+					model,
+					[
+						"ParamWingLZ",
+						"ParamWingLRotation",
+						"ParamWingLEmoRotation",
+						"ParamWingL",
+						"ParamWingLOpen",
+					],
+					wingPulse,
+					0.28,
+				);
+				addModelParameter(
+					model,
+					[
+						"ParamWingRZ",
+						"ParamWingRRotation",
+						"ParamWingREmoRotation",
+						"ParamWingR",
+						"ParamWingROpen",
+					],
+					wingPulse,
+					0.28,
+				);
+					addModelParameter(model, ["ParamWingRotation"], -wingPulse * 0.24, 0.2);
+					const dollSpeechWave =
+						Math.sin((now - speechProfileStartedAt) / 190 + gestureSeed * 0.4) *
+						speechEase *
+						(idleProfile.dollSpeechScale ?? 1);
+				addModelParameter(model, ["ParamDollX"], dollSpeechWave * 1.2, 0.28);
+				addModelParameter(
+					model,
+					["ParamDollY"],
+					Math.cos((now - speechProfileStartedAt) / 230 + gestureSeed) *
+						speechEase *
+						(idleProfile.dollSpeechScale ?? 1) *
+						1.0,
+					0.28,
+				);
+				addModelParameter(model, ["ParamDollAngleX"], dollSpeechWave * 2.4, 0.3);
+				addModelParameter(
+					model,
+					["ParamDollAngleY"],
+					Math.sin((now - speechProfileStartedAt) / 260 + gestureSeed) *
+						speechEase *
+						(idleProfile.dollSpeechScale ?? 1) *
+						1.8,
+					0.28,
+				);
+			}
+
+			if (now > nextBlinkAt) {
+				blinkUntil = now + 140;
+				nextBlinkAt = now + 2400 + Math.random() * 3200;
+			}
+			if (now < blinkUntil) {
+				setModelParameter(model, ["ParamEyeLOpen", "ParamEyeROpen", "ParamEyeOpen"], 0.08);
+			}
+		};
+
+		const openModelMouth = () => {
+			if (!live2dModel) return;
+
+			expressionUntil = Math.max(expressionUntil, performance.now() + 900);
+			setModelParameter(live2dModel, ["ParamMouthOpenY", "PARAM_MOUTH_OPEN_Y"], 1);
+			setModelParameter(live2dModel, ["ParamEyeLSmile", "ParamEyeRSmile"], 1);
+		};
+
+		const getMotionEntries = (motions) =>
+			Object.entries(motions ?? {}).flatMap(
+				([group, motionList]) =>
+					Array.isArray(motionList)
+						? motionList.map((motion, index) => ({ group, index, motion }))
+						: [],
+			);
+
+		const getMotionNumber = (motion) => {
+			const file = String(motion?.File ?? motion?.file ?? "");
+			const match = file.match(/_(\d+)\.motion3\.json$/i);
+			return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+		};
+
+			const shuffleNumbers = (numbers) => {
+				const result = [...numbers];
+				for (let index = result.length - 1; index > 0; index -= 1) {
+					const randomIndex = Math.floor(Math.random() * (index + 1));
+					[result[index], result[randomIndex]] = [result[randomIndex], result[index]];
+				}
+				return result;
+			};
+
+			const selectMotionByNumbers = (motionEntries, motionNumbers) => {
+				for (const motionNumber of motionNumbers) {
+					const entry = motionEntries.find(
+						(entry) => getMotionNumber(entry.motion) === motionNumber,
+					);
+					if (entry) return entry;
+				}
+				return null;
+			};
+
+			const selectPoseMotion = (motions) => {
+				const motionEntries = getMotionEntries(motions);
+				if (!motionEntries.length) return null;
+
+				const preferenceGroups = preservedDefaultPoseModelIds.has(currentModelId)
+					? null
+					: characterPoseMotionPreferences[currentModelId];
+				if (Array.isArray(preferenceGroups) && preferenceGroups.length) {
+					const availableGroups = preferenceGroups
+						.map((group) =>
+							group.filter((motionNumber) =>
+								motionEntries.some(
+									(entry) => getMotionNumber(entry.motion) === motionNumber,
+								),
+							),
+						)
+						.filter((group) => group.length);
+					const selectedGroup =
+						availableGroups[Math.floor(Math.random() * availableGroups.length)];
+					const selectedMotion = selectedGroup
+						? selectMotionByNumbers(motionEntries, shuffleNumbers(selectedGroup))
+						: null;
+					if (selectedMotion) return selectedMotion;
+				}
+
+				const preferredNumbers = [
+					10,
+					11,
+					12,
+					13,
+					14,
+					15,
+					30,
+					31,
+					32,
+					33,
+					34,
+					35,
+					20,
+					21,
+					22,
+					23,
+					24,
+					25,
+					40,
+					41,
+					42,
+					43,
+					44,
+					45,
+					50,
+					51,
+					52,
+					53,
+					54,
+					55,
+				];
+				const preferredMotion = selectMotionByNumbers(motionEntries, preferredNumbers);
+				if (preferredMotion) return preferredMotion;
+
+				return motionEntries
+					.filter((entry) => getMotionNumber(entry.motion) < 40)
+				.sort(
+					(a, b) =>
+						Math.abs(getMotionNumber(a.motion) - 20) -
+						Math.abs(getMotionNumber(b.motion) - 20),
+					)[0] ?? motionEntries[0];
+			};
+
+			const selectNeutralMotion = (motions) => {
+				const motionEntries = getMotionEntries(motions);
+				if (!motionEntries.length) return null;
+				return (
+					selectMotionByNumbers(motionEntries, [10, 11, 12, 13, 14, 15]) ??
+					selectMotionByNumbers(motionEntries, [1, 2, 3, 4, 5, 6, 7, 8]) ??
+					motionEntries[0]
+				);
+			};
+
+		const getHandSide = (partId) => {
+			const normalized = partId.replace(/[_-]/g, "").toLowerCase();
+			if (normalized.includes("lefthand") || normalized.includes("handl")) {
+				return "left";
+			}
+			if (
+				normalized.includes("righthand") ||
+				normalized.includes("handr") ||
+				normalized.includes("rghithand")
+			) {
+				return "right";
+			}
+			return null;
+		};
+
+		const getCurveStartValue = (curve) => {
+			const value = Number(curve?.Segments?.[1]);
+			return Number.isFinite(value) ? value : 0;
+		};
+
+		const createHandPartLock = (selectedMotionJson, allMotionJsons = []) => {
+			const handsBySide = new Map();
+			const visibleBySide = new Map();
+			const collectCurve = (curve, side, shouldUseVisibleValue) => {
+				if (curve?.Target !== "PartOpacity" || typeof curve.Id !== "string") return;
+
+				if (!handsBySide.has(side)) handsBySide.set(side, []);
+				const sideParts = handsBySide.get(side);
+				if (!sideParts.includes(curve.Id)) sideParts.push(curve.Id);
+
+				const value = getCurveStartValue(curve);
+				const current = visibleBySide.get(side);
+				if (shouldUseVisibleValue && value > 0.001 && (!current || value > current.value)) {
+					visibleBySide.set(side, { id: curve.Id, value });
+				}
+			};
+
+			for (const motionJson of allMotionJsons) {
+				for (const curve of motionJson?.Curves ?? []) {
+					const side = getHandSide(curve?.Id ?? "");
+					if (!side) continue;
+					collectCurve(curve, side, false);
+				}
+			}
+
+			for (const curve of selectedMotionJson?.Curves ?? []) {
+				const side = getHandSide(curve?.Id ?? "");
+				if (!side) continue;
+				collectCurve(curve, side, true);
+			}
+
+				const opacityMap = new Map();
+				for (const [side, partIds] of handsBySide) {
+					const visibleId = visibleBySide.get(side)?.id;
+					if (!visibleId) continue;
+					for (const partId of partIds) {
+						opacityMap.set(partId, partId === visibleId ? 1 : 0);
+					}
+			}
+			return opacityMap.size ? opacityMap : null;
+		};
+
+			const isPoseParameterId = (id) => {
+				const isBodyPoseParameter =
+					/(arm|shoulder|wrist|sleeve|wing)/i.test(id) &&
+					!/drawing/i.test(id);
+				const isHandLayerParameter =
+					/hand(?:grip|open|angle|order)/i.test(id);
+				const isAccessoryLayerParameter =
+					/(doll|chain|whisp|wisp|ear).*order|order.*(doll|chain|whisp|wisp|ear)/i.test(id);
+				return (
+					(isBodyPoseParameter || isHandLayerParameter || isAccessoryLayerParameter) &&
+					!/frill/i.test(id)
+				);
+			};
+
+			const normalizePoseParameterValue = (id, value) => {
+				if (/hand.*order|order.*hand/i.test(id)) {
+					return Math.max(value, 0.85);
+				}
+				return value;
+			};
+
+			const createPoseParameterLock = (motionJson) => {
+			const parameterMap = new Map();
+			for (const curve of motionJson?.Curves ?? []) {
+				if (
+					curve?.Target !== "Parameter" ||
+					typeof curve.Id !== "string" ||
+					!isPoseParameterId(curve.Id)
+				) {
+					continue;
+				}
+					parameterMap.set(
+						curve.Id,
+						normalizePoseParameterValue(curve.Id, getCurveStartValue(curve)),
+					);
+				}
+			return parameterMap.size ? parameterMap : null;
+		};
+
+			const loadHandPartLock = async (model) => {
+				try {
+					const settingsResponse = await fetch(model.path);
+					if (!settingsResponse.ok) return null;
+					const settings = await settingsResponse.json();
+					const motions = settings.FileReferences?.Motions;
+					const motionEntries = getMotionEntries(motions);
+					const selectedMotion = selectPoseMotion(motions);
+					const neutralMotion = selectNeutralMotion(motions);
+					if (!selectedMotion) return null;
+
+					const fetchMotionJson = async (entry) => {
+						const file = entry?.motion?.File ?? entry?.motion?.file;
+						if (!file) return null;
+
+						const motionUrl = new URL(file, new URL(model.path, window.location.href));
+						const motionResponse = await fetch(motionUrl);
+						return motionResponse.ok ? motionResponse.json() : null;
+					};
+
+					const motionJson = await fetchMotionJson(selectedMotion);
+					const neutralMotionJson = await fetchMotionJson(neutralMotion);
+					if (!motionJson) return null;
+					const allMotionJsons = (
+						await Promise.all(
+							motionEntries.map(async (entry) => {
+								try {
+									return fetchMotionJson(entry);
+								} catch {
+									return null;
+								}
+						}),
+					)
+				).filter(Boolean);
+					return {
+						lock: createHandPartLock(motionJson, allMotionJsons),
+						neutralLock: createHandPartLock(neutralMotionJson, allMotionJsons),
+						parameterLock: createPoseParameterLock(motionJson),
+						neutralParameterLock: createPoseParameterLock(neutralMotionJson),
+						motion: selectedMotion,
+						neutralMotion,
+					};
+			} catch (error) {
+				console.debug("Live2D hand pose lock failed:", error);
+				return null;
+			}
+		};
+
+		const getInteractionEvent = (event) => event?.data?.originalEvent ?? event;
+
+		const getClientPoint = (event) => {
+			const source = getInteractionEvent(event);
+			if (typeof source?.clientX === "number" && typeof source?.clientY === "number") {
+				return {
+					x: source.clientX,
+					y: source.clientY,
+				};
+			}
+			return null;
+		};
+
+		const isUpperModelTap = (event) => {
+			const point = getClientPoint(event);
+			if (!point) return false;
+			const rect = canvas.getBoundingClientRect();
+			if (!rect.width || !rect.height) return false;
+
+			const xRatio = (point.x - rect.left) / rect.width;
+			const yRatio = (point.y - rect.top) / rect.height;
+			return xRatio > 0.22 && xRatio < 0.78 && yRatio > 0.05 && yRatio < 0.46;
+		};
+
+		const fitModelToWidget = (model, app) => {
+			model.scale.set(1);
+			model.position.set(0, 0);
+
+			const screenWidth = app.screen.width;
+			const screenHeight = app.screen.height;
+			const bounds = model.getLocalBounds();
+			const modelWidth = Math.max(bounds.width, 1);
+			const modelHeight = Math.max(bounds.height, 1);
+			const scale = Math.min(
+				(screenWidth * 0.94) / modelWidth,
+				(screenHeight * 0.97) / modelHeight,
+			);
+
+			model.scale.set(scale);
+			model.position.set(
+				screenWidth / 2 - (bounds.x + bounds.width / 2) * scale,
+				screenHeight / 2 - (bounds.y + bounds.height / 2) * scale,
+			);
+		};
+
+		const triggerLive2DInteraction = (event) => {
+			const now = performance.now();
+			if (now - lastInteractionAt < 120) return;
+			lastInteractionAt = now;
+			if (live2dModel) {
+				playTapMotion(event);
+			} else {
+				showBubble();
+			}
+		};
+
+			canvas.addEventListener("click", triggerLive2DInteraction);
+			window.addEventListener("pointermove", (event) => {
+				pointerFocus.targetX = clamp((event.clientX / window.innerWidth - 0.5) * 2, -1, 1);
+				pointerFocus.targetY = clamp((event.clientY / window.innerHeight - 0.5) * 2, -1, 1);
+				pointerFocus.lastAt = performance.now();
+				live2dModel?.focus?.(event.clientX, event.clientY);
+			});
+
+		const loadModel = async (model = getSelectedModel(), forceReload = false) => {
+			if (!model?.path) {
+				model = getSelectedModel();
+			}
+			currentModelId = model.id ?? defaultModelId;
+			const loadId = ++modelLoadId;
+			if (live2dLoaded && !forceReload) return;
+			live2dLoading = true;
+			if (forceReload) disposeModel();
+			const handPartLockPromise = loadHandPartLock(model);
+			widget.classList.remove("live2d-error");
+			widget.classList.remove("live2d-ready");
+			setStatus("Live2D loading");
+			const runtimeReady = await prepareRuntime();
+			if (!runtimeReady) {
+				if (loadId === modelLoadId) {
+					live2dLoading = false;
+				}
+				return;
+			}
+
+			const app = getApp();
+
+			let loadedModel = null;
+			try {
+				loadedModel = await PIXI.live2d.Live2DModel.from(model.path, {
+					autoInteract: false,
+				});
+				console.debug("Live2D model loaded:", model.path);
+			} catch (error) {
+				console.debug("Live2D model failed:", model.path, error);
+			}
+
+			if (loadId !== modelLoadId) {
+				loadedModel?.destroy?.();
+				return;
+			}
+
+				if (!loadedModel) {
+					live2dLoading = false;
+					widget.classList.add("live2d-error");
+					setStatus("Live2D model failed");
+					console.error("Live2D model could not be loaded.", model);
+					if (!forceReload && loadId === modelLoadId) {
+						window.setTimeout(() => loadModel(model, true), 900);
+					}
+					return;
+				}
+
+			const handPose = await handPartLockPromise;
+			if (loadId !== modelLoadId) {
+				loadedModel.destroy();
+				return;
+			}
+				disposeModel();
+				handPartLock = handPose?.lock ?? null;
+				neutralHandPartLock = handPose?.neutralLock ?? null;
+				poseParameterLock = handPose?.parameterLock ?? null;
+				neutralPoseParameterLock = handPose?.neutralParameterLock ?? null;
+				idleStartedAt = performance.now();
+				poseStartedAt = performance.now();
+				blushUntil = 0;
+				expressionUntil = 0;
+			loadedModel.interactive = true;
+			loadedModel.buttonMode = true;
+			loadedModel.on("hit", triggerLive2DInteraction);
+			loadedModel.on("pointertap", triggerLive2DInteraction);
+			app.stage.addChild(loadedModel);
+			widget.classList.add("live2d-ready");
+			live2dModel = loadedModel;
+			syncPoseParameterLock(loadedModel);
+				syncHandPartLock(loadedModel);
+				fitModelToWidget(loadedModel, app);
+				window.requestAnimationFrame(() => fitModelToWidget(loadedModel, app));
+				window.setTimeout(() => fitModelToWidget(loadedModel, app), 2600);
+				window.setTimeout(() => fitModelToWidget(loadedModel, app), 3400);
+
+			resizeModel = () => {
+				fitModelToWidget(loadedModel, app);
+			};
+			window.addEventListener("resize", resizeModel);
+			live2dLoaded = true;
+			live2dLoading = false;
+		};
+
+		toggle.addEventListener("click", () => {
+			const shouldShow = widget.classList.contains("live2d-hidden");
+			setHidden(!shouldShow);
+			if (shouldShow) loadModel();
+		});
+
+		reset.addEventListener("click", () => {
+			localStorage.removeItem(positionStorageKey);
+			const position = getDefaultPosition();
+			setPosition(position.x, position.bottom, false);
+		});
+
+		chatToggle.addEventListener("click", () => {
+			if (chatPanel.hidden) {
+				openChat();
+			} else {
+				closeChat();
+			}
+		});
+
+		chatClose.addEventListener("click", closeChat);
+		chatForm.addEventListener("submit", (event) => {
+			event.preventDefault();
+			const message = chatInput.value;
+			chatInput.value = "";
+			void sendChatMessage(message);
+		});
+
+		select.addEventListener("change", () => {
+			const selectedModel = modelsById.get(select.value) ?? modelsById.get(defaultModelId);
+			if (!selectedModel) return;
+			localStorage.setItem(modelStorageKey, selectedModel.id);
+			currentModelId = selectedModel.id;
+			chatName.textContent = selectedModel.name;
+			welcomeCharacter(selectedModel.id, true);
+			if (!widget.classList.contains("live2d-hidden")) {
+				loadModel(selectedModel, true);
+			}
+		});
+
+		window.addEventListener("languagechange", () => {
+			chatInput.placeholder = getChatCopy().placeholder;
+			setChatMode(chatState.dataset.mode || "checking");
+		});
+
+		widget.addEventListener("pointerdown", (event) => {
+			if (event.target.closest("button, a, select, input, form, #live2d-chat-panel")) return;
+
+			const rect = widget.getBoundingClientRect();
+			dragState = {
+				pointerId: event.pointerId,
+				offsetX: event.clientX - rect.left,
+				startX: event.clientX,
+				startY: event.clientY,
+				moved: false,
+			};
+			widget.classList.add("live2d-dragging");
+			widget.setPointerCapture(event.pointerId);
+		});
+
+		widget.addEventListener("pointermove", (event) => {
+			if (!dragState || dragState.pointerId !== event.pointerId) return;
+			event.preventDefault();
+			const distance = Math.hypot(
+				event.clientX - dragState.startX,
+				event.clientY - dragState.startY,
+			);
+			if (distance > 5) {
+				dragState.moved = true;
+			}
+			setPosition(event.clientX - dragState.offsetX, bottomOffset);
+		});
+
+		const endDrag = (event) => {
+			if (!dragState || dragState.pointerId !== event.pointerId) return;
+			const wasTap = !dragState.moved;
+			dragState = null;
+			widget.classList.remove("live2d-dragging");
+			try {
+				widget.releasePointerCapture(event.pointerId);
+			} catch {
+				// Pointer capture may already be released by the browser.
+			}
+			if (wasTap && !event.target.closest("button, a, select, input, form, #live2d-chat-panel")) {
+				triggerLive2DInteraction(event);
+			}
+		};
+
+		widget.addEventListener("pointerup", endDrag);
+		widget.addEventListener("pointercancel", endDrag);
+
+		window.addEventListener("resize", () => {
+			const rect = widget.getBoundingClientRect();
+			setPosition(rect.left, bottomOffset, false);
+			syncChatDirection();
+		});
+
+		const recoverLive2D = () => {
+			if (widget.classList.contains("live2d-hidden")) return;
+
+			if (live2dModel && live2dApp) {
+				live2dApp.ticker.start();
+				fitModelToWidget(live2dModel, live2dApp);
+				widget.classList.add("live2d-ready");
+				widget.classList.remove("live2d-error");
+				return;
+			}
+
+			if (!live2dLoading) {
+				loadModel(getSelectedModel(), true);
+			}
+		};
+		globalState.recover = recoverLive2D;
+
+		window.addEventListener("pageshow", recoverLive2D);
+		document.addEventListener("visibilitychange", () => {
+			if (!document.hidden) {
+				recoverLive2D();
+			}
+		});
+
+		const recoverPageContext = () => {
+			recoverLive2D();
+			chatInput.placeholder = getChatCopy().placeholder;
+			setChatMode(chatState.dataset.mode || "checking");
+		};
+
+		const registerSwupRecovery = () => {
+			window.swup?.hooks?.on?.("page:view", recoverPageContext);
+		};
+
+		if (window.swup?.hooks) {
+			registerSwupRecovery();
+		} else {
+			document.addEventListener("swup:enable", registerSwupRecovery, {
+				once: true,
+			});
+		}
+
+		restorePosition();
+		syncModelSelect();
+		setChatMode("checking");
+
+		if (localStorage.getItem("live2d-hidden") === "true") {
+			setHidden(true);
+			return;
+		}
+
+			const queueInitialLoad = () => {
+				const startLoad = () => loadModel();
+				window.setTimeout(startLoad, 120);
+			};
+
+		if (document.readyState === "complete" || document.readyState === "interactive") {
+			queueInitialLoad();
+		} else {
+			window.addEventListener("load", queueInitialLoad, { once: true });
+		}
+	})();
+</script>

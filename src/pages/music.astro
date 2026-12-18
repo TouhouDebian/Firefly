@@ -1,0 +1,33 @@
+---
+import { Icon } from "astro-icon/components";
+import { albums } from "@/config/albums";
+import MainGridLayout from "@/layouts/MainGridLayout.astro";
+---
+<MainGridLayout title="音乐室">
+	<div class="card-base p-6 mb-4">
+		<h1 class="text-2xl font-bold text-90">音乐室</h1>
+		<p class="mt-2 text-60">東方フィルハーモニー交響楽団</p>
+		<nav class="mt-4 flex gap-3">
+			{albums.map(a => <a class="btn-regular px-4 py-2 rounded-full" href={"#album-"+a.title[0]}>{a.title}</a>)}
+		</nav>
+	</div>
+	{albums.map(({ title, tracks }, i) => (
+		<section id={"album-"+title[0]} class="card-base p-6 mb-4 scroll-mt-24">
+			<h2 class="text-xl font-bold mb-3 text-(--primary)">{title}</h2>
+			{tracks.map((name, j) => (
+				<button type="button" data-track={albums.slice(0,i).reduce((n,a)=>n+a.tracks.length,0)+j}
+					class="w-full flex items-center gap-3 text-left rounded-lg py-3 px-2 text-75 hover:bg-(--btn-regular-bg)">
+					<span class="text-50 tabular-nums">{String(j+1).padStart(2,"0")}</span>
+					<span class="flex-1">{name}</span>
+					<Icon name="material-symbols:play-arrow-rounded" class="text-2xl text-(--primary)" />
+				</button>
+			))}
+		</section>
+	))}
+</MainGridLayout>
+<script>
+	document.addEventListener("click", (event) => {
+		const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>("button[data-track]");
+		if (button) (window as Window & { __fireflyMusic?: { playTrackByIndex(index: number): void } }).__fireflyMusic?.playTrackByIndex(Number(button.dataset.track));
+	});
+</script>

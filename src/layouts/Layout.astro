@@ -14,7 +14,6 @@ import SakuraEffect from "@components/features/SakuraEffect.astro";
 import WavesEffect from "@components/features/WavesEffect.astro";
 import ConfigCarrier from "@components/layout/ConfigCarrier.astro";
 import BrowserChrome from "@/components/layout/BrowserChrome.astro";
-
 import {
 	analyticsConfig,
 	backgroundWallpaper,
@@ -39,6 +38,7 @@ import { getAuthorAvatarUrl, getSiteLogo } from "@/utils/schema-image";
 import { buildSiteGraph, toAbsoluteUrl } from "@/utils/schema-utils";
 import { getOgLocale } from "@/utils/site-config-utils";
 import { getCanonicalUrl, url } from "@/utils/url-utils";
+import Live2DWidget from "../components/Live2DWidget.astro";
 
 import "@/styles/main.css";
 import "@/styles/immersive-reading.css";
@@ -131,7 +131,18 @@ const aboutUrl =
 const siteLogo = await getSiteLogo();
 
 // canonical：对 /archive/ 与 /search/ 剥离查询串，避免筛选视图自我 canonical 到 ?tag= 等
-const canonicalUrl = getCanonicalUrl(Astro.url);
+const primaryUrl = new URL(Astro.url);
+if (
+	import.meta.env.BASE_URL !== "/" &&
+	primaryUrl.pathname.startsWith(import.meta.env.BASE_URL)
+) {
+	primaryUrl.pathname =
+		"/" +
+		primaryUrl.pathname
+			.slice(import.meta.env.BASE_URL.length)
+			.replace(/^\//, "");
+}
+const canonicalUrl = getCanonicalUrl(primaryUrl);
 
 // OG 图片：文章走生成图/封面，非文章页回退到站点 logo
 let ogImageUrl: string | undefined;
@@ -587,6 +598,7 @@ const ogImageAlt = propsOgImageAlt ?? pageTitle;
 
     <!-- GitHub 卡片客户端实时补全（forks/stars） -->
     <GithubCardManager />
+  <Live2DWidget />
   </body>
 </html>
 
