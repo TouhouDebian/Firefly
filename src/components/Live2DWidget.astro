@@ -185,22 +185,12 @@ const voiceData = Object.fromEntries(
 		left: max(0.75rem, env(safe-area-inset-left));
 		bottom: max(0.75rem, env(safe-area-inset-bottom));
 		z-index: 60;
-		width: 230px;
-		height: 345px;
+		width: clamp(150px, 15vw, 230px);
+		height: clamp(225px, 24.5vw, 345px);
 		pointer-events: none;
-		transform: translateY(0.75rem);
+		transform: translate3d(0, 0, 0);
 		touch-action: none;
 		user-select: none;
-		transition: transform 0.35s ease;
-	}
-
-	#live2d-widget.live2d-dragging,
-	#live2d-widget.live2d-ready {
-		transform: translateY(0);
-	}
-
-	#live2d-widget.live2d-dragging {
-		transition: none;
 	}
 
 	#live2d-widget.live2d-tapped {
@@ -941,6 +931,8 @@ const voiceData = Object.fromEntries(
 			let gestureSeed = 0;
 			let currentModelId = defaultModelId;
 			const pointerFocus = {
+				clientX: null,
+				clientY: null,
 				x: 0,
 				y: 0,
 				targetX: 0,
@@ -2450,10 +2442,14 @@ const voiceData = Object.fromEntries(
 
 			canvas.addEventListener("click", triggerLive2DInteraction);
 			window.addEventListener("pointermove", (event) => {
+				if (event.clientX === pointerFocus.clientX && event.clientY === pointerFocus.clientY) return;
+				pointerFocus.clientX = event.clientX;
+				pointerFocus.clientY = event.clientY;
 				pointerFocus.targetX = clamp((event.clientX / window.innerWidth - 0.5) * 2, -1, 1);
 				pointerFocus.targetY = clamp((event.clientY / window.innerHeight - 0.5) * 2, -1, 1);
 				pointerFocus.lastAt = performance.now();
-				live2dModel?.focus?.(event.clientX, event.clientY);
+				const rect = canvas.getBoundingClientRect();
+				live2dModel?.focus?.(event.clientX - rect.left, event.clientY - rect.top);
 			});
 
 		const loadModel = async (model = getSelectedModel(), forceReload = false) => {
