@@ -17,7 +17,12 @@ const getDynamicNavBarConfig = (): NavBarConfig => ({
 		{ name: "音乐", url: "/music/", icon: "material-symbols:music-note" },
 		LinkPresets.Guestbook,
 		LinkPresets.About,
-		{ name: "THDeb", url: "https://thdeb.us.ci/", external: true },
+		{
+			name: "THDeb",
+			url: "https://thdeb.us.ci/",
+			external: true,
+			icon: "material-symbols:open-in-new",
+		},
 	],
 });
 

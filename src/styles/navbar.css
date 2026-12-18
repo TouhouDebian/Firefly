@@ -309,12 +309,30 @@ body.wallpaper-transparent #navbar-wrapper #navbar[data-full-width="true"] > div
     }
 }
 
-/* ============================================
- * 小于1280px时隐藏导航栏菜单图标
- * ============================================ */
-@media (max-width: 1279px) {
-    .navbar-icon {
-        display: none !important;
+.desktop-links {
+    container: nav-links / inline-size;
+    white-space: nowrap;
+}
+.desktop-links .nav-entry {
+    padding-inline: 0.75rem;
+}
+.desktop-links .nav-entry .navbar-icon {
+    margin: 0;
+}
+.desktop-links .nav-entry[target="_blank"] .navbar-icon {
+    display: none;
+}
+@container nav-links (width < 40rem) {
+    .desktop-links .nav-entry {
+        width: min(2.75rem, 13cqi);
+        padding-inline: 0;
+    }
+    .desktop-links .nav-entry .nav-label,
+    .desktop-links .nav-entry .nav-external {
+        display: none;
+    }
+    .desktop-links .nav-entry[target="_blank"] .navbar-icon {
+        display: block;
     }
 }
 
