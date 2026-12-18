@@ -8,6 +8,7 @@ import { modelOptions } from "../live2d/catalog.js";
 
 const modelData = modelOptions.map((model) => ({
 	...model,
+	portrait: url(`/portraits/${model.id}.webp`),
 	path: encodeURI(url(model.path)),
 }));
 const voiceData = Object.fromEntries(
@@ -37,18 +38,7 @@ const voiceData = Object.fromEntries(
 		<span class="voice-off"><Icon name="material-symbols:volume-off-rounded" /></span>
 		<span class="voice-on" hidden><Icon name="material-symbols:volume-up-rounded" /></span>
 	</button>
-	<div id="live2d-picker">
-		<select id="live2d-model-select" aria-label="按作品选择角色">
-			{Array.from(new Set(modelOptions.map(m => m.group))).map(group => (
-				<optgroup label={group}>
-					{modelOptions.filter(m => m.group === group && m.id === m.base).map(m => (
-						<option value={m.id} selected={m.id === "alice"}>{m.zh} · {m.name}</option>
-					))}
-				</optgroup>
-			))}
-		</select>
-		<select id="live2d-outfit" aria-label="换装" hidden></select>
-	</div>
+	<button id="live2d-picker" type="button" popovertarget="l2-gallery" aria-label="打开角色图鉴"></button>
 	<canvas id="live2d-canvas"></canvas>
 	<div id="live2d-status" aria-live="polite">Live2D loading</div>
 	<div id="live2d-bubble" aria-live="polite"></div>
@@ -92,6 +82,21 @@ const voiceData = Object.fromEntries(
 		</a>
 	</div>
 </div>
+
+<section id="l2-gallery" popover="auto" aria-label="角色图鉴">
+	<header>
+		<strong>角色图鉴</strong>
+		<small>{new Set(modelOptions.map(m => m.base)).size} 人 · {modelOptions.length} 套</small>
+		<input type="search" placeholder="搜索角色 / Name" aria-label="搜索角色" />
+		<button type="button" popovertarget="l2-gallery" popovertargetaction="hide" aria-label="关闭图鉴">×</button>
+	</header>
+	<nav aria-label="造型筛选"></nav>
+	<div class="collection">
+		<aside aria-label="作品分类"></aside>
+		<div class="portraits"></div>
+	</div>
+	<footer></footer>
+</section>
 
 <style>
 	#live2d-widget {
@@ -274,29 +279,58 @@ const voiceData = Object.fromEntries(
 
 	#live2d-picker {
 		top: 2.1rem;
-		right: 0.25rem;
-		display: grid;
-		justify-items: end;
-		gap: 0.2rem;
-		max-width: calc(100% - 0.5rem);
-	}
-
-	#live2d-picker select {
-		max-width: min(10rem, 100%);
-		border-radius: 999px;
-		border: 0;
-		background: rgba(0, 0, 0, 0.45);
+		right: .25rem;
+		border-radius: 99px;
+		background: #101520b8;
 		color: white;
-		font-size: 0.68rem;
-		padding: 0.25rem 1.4rem 0.25rem 0.55rem;
+		font-size: .74rem;
+		padding: .3rem .65rem;
+		cursor: pointer;
 	}
-
-	#live2d-picker optgroup,
-	#live2d-picker option {
-		background: white;
-		color: black;
+	#live2d-picker:focus-visible, :global(body:has(#l2-gallery:popover-open)) #live2d-picker {opacity:1}
+	#l2-gallery {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		width: min(36rem, 95vw);
+		height: min(35rem, 92dvh);
+		color: var(--content-heading, inherit);
+		background: color-mix(in oklch, var(--card-bg) 94%, transparent);
+		backdrop-filter: blur(22px);
+		border: 1px solid color-mix(in srgb,currentColor 12%,transparent);
+		border-radius: 1.3rem;
+		box-shadow: 0 12px 60px #0004;
+		font-size: .85rem;
+		overflow: hidden;
+		overscroll-behavior: contain;
+		--tint: color-mix(in oklch,var(--primary) 14%,transparent);
 	}
-
+	#l2-gallery:popover-open {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+	#l2-gallery :is(header,footer,nav) {display:flex;align-items:center;gap:.35rem;padding:.8rem 1rem}
+	#l2-gallery strong {font-size:1.1rem}
+	#l2-gallery small {color:var(--content-meta);margin-left:.3rem}
+	#l2-gallery input {margin-left:auto;width:42%;padding:.45rem .8rem;background:var(--tint);border-radius:1rem}
+	#l2-gallery nav {padding-top:0;flex-wrap:wrap}
+	#l2-gallery :global(button) {cursor:pointer;border-radius:.75rem;padding:.35rem .65rem;transition:background .15s}
+	#l2-gallery :global(button:hover), #l2-gallery :global(button[aria-pressed=true]) {background:var(--tint);color:var(--primary)}
+	#l2-gallery :global(button[aria-pressed=true]) {font-weight:700}
+	#l2-gallery header button {font-size:1.35rem;line-height:1}
+	.collection {display:grid;grid-template-columns:5.5rem 1fr;min-height:0}
+	#l2-gallery aside,.portraits {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:.4rem}
+	#l2-gallery aside {display:flex;flex-direction:column;gap:.2rem}
+	.portraits {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:.45rem;padding-right:.9rem}
+	.portraits :global(article) {position:relative}
+	.portraits :global(button.card) {width:100%;padding:.25rem 0 .45rem;background:color-mix(in srgb,currentColor 5%,transparent);font-size:.77rem}
+	.portraits :global(.card[aria-pressed=true]) {outline:2px solid var(--primary);outline-offset:-2px}
+	.portraits :global(img) {width:100%;height:5rem;object-fit:contain;transition:transform .18s}
+	.portraits :global(.card:hover img) {transform:scale(1.05)}
+	.portraits :global(button.star) {position:absolute;right:3px;top:3px;display:grid;place-items:center;line-height:1;padding:0!important;width:1.5rem;height:1.5rem;background:#151924a8;color:white;font-size:1rem}
+	.portraits :global(button.star[aria-pressed=true]) {color:#ffcd56}
+	.portraits :global(em) {display:block;font-size:.68rem;font-style:normal;color:var(--primary)}
+	.portraits :global(p) {grid-column:1/-1;text-align:center;margin:3rem auto}
+	#l2-gallery footer {border-top:1px solid var(--tint);flex-wrap:wrap}
+	#l2-gallery footer :global(b) {margin-right:auto}
+	@media(max-height:500px){#l2-gallery :is(header,footer,nav){padding-block:.2rem}}
 	#live2d-toggle,
 	#live2d-reset {
 		width: 1.6rem;
@@ -531,11 +565,11 @@ const voiceData = Object.fromEntries(
 		const chatForm = document.getElementById("live2d-chat-form");
 		const chatInput = document.getElementById("live2d-chat-input");
 		const chatSend = document.getElementById("live2d-chat-send");
-		const select = document.getElementById("live2d-model-select");
+		const picker = document.getElementById("live2d-picker");
 		const status = document.getElementById("live2d-status");
 		const bubble = document.getElementById("live2d-bubble");
 
-		if (!widget || !canvas || !toggle || !reset || !chatToggle || !chatPanel || !chatClose || !chatName || !chatState || !chatLog || !chatForm || !chatInput || !chatSend || !select || !status || !bubble) {
+		if (!widget || !canvas || !toggle || !reset || !chatToggle || !chatPanel || !chatClose || !chatName || !chatState || !chatLog || !chatForm || !chatInput || !chatSend || !picker || !status || !bubble) {
 			return;
 		}
 
@@ -551,7 +585,7 @@ const voiceData = Object.fromEntries(
 		const positionStorageKey = "live2d-position";
 		const modelStorageKey = "live2d-model";
 		const defaultModelId = "alice";
-		const outfit = document.getElementById("live2d-outfit");
+
 		const modelsById = new Map(modelData.map((model) => [model.id, model]));
 		const spirited = new Set("aya chen cirno flandre joon kogasa koishi lyrica marisa merlin mystia nitori raiko sanae suika suwako tenshi tewi utsuho wriggle yuugi".split(" "));
 		const reserved = new Set("akyuu alice byakuren doremy eiki eirin hina iku kaguya keine letty lunasa momiji patchouli ran reimu rinnosuke sagume sakuya satori shion shou youmu yukari yuuka yuyuko".split(" "));
@@ -863,7 +897,10 @@ const voiceData = Object.fromEntries(
 		};
 
 		const setHidden = (hidden) => {
-			if (hidden) stopVoice();
+			if (hidden) {
+				stopVoice();
+				document.getElementById("l2-gallery")?.hidePopover?.();
+			}
 			widget.classList.toggle("live2d-hidden", hidden);
 			toggle.textContent = hidden ? "L2D" : "×";
 			toggle.setAttribute(
@@ -1440,11 +1477,7 @@ const voiceData = Object.fromEntries(
 		const syncModelSelect = () => {
 			const selectedModel = getSelectedModel();
 			currentModelId = selectedModel.id;
-			select.value = selectedModel.base;
-			const variants = modelData.filter(m => m.base === selectedModel.base);
-			outfit.replaceChildren(...variants.map(m => new Option(m.outfit, m.id)));
-			outfit.value = selectedModel.id;
-			outfit.hidden = variants.length < 2;
+			picker.textContent = "图鉴 · " + selectedModel.zh + " ▾";
 			document.getElementById("live2d-credit").href =
 				"https://github.com/n0099/TouhouCannonBall-Live2d-Models/tree/main/" + encodeURIComponent(selectedModel.dir);
 			chatName.textContent = selectedModel.name;
@@ -2160,8 +2193,118 @@ const voiceData = Object.fromEntries(
 			if (changed) welcomeCharacter(id, true);
 			if (!widget.classList.contains("live2d-hidden")) loadModel(model, true);
 		};
-		select.addEventListener("change", () => switchModel(select.value));
-		outfit.addEventListener("change", () => switchModel(outfit.value));
+		const gallery = document.getElementById("l2-gallery");
+		const search = gallery.querySelector("input");
+		const grid = gallery.querySelector(".portraits");
+		const readList = key => {
+			try {
+				const list = JSON.parse(localStorage.getItem(key));
+				if (Array.isArray(list)) return list.filter(id => modelsById.has(id));
+			} catch {}
+			return [];
+		};
+		const favorites = new Set(readList("live2d-stars"));
+		let recent = readList("live2d-recent");
+		let filter = "全部", group = "全部作品";
+		const variants = base => modelData.filter(m => m.base === base);
+		const makeButton = (text, pressed, action) => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.textContent = text;
+			btn.setAttribute("aria-pressed", String(pressed));
+			btn.onclick = action;
+			return btn;
+		};
+		const choose = id => {
+			switchModel(id);
+			recent = [id, ...recent.filter(item => item !== id)].slice(0, 12);
+			localStorage.setItem("live2d-recent", JSON.stringify(recent));
+			draw();
+		};
+		function draw(reset = false) {
+			const current = modelsById.get(currentModelId);
+			const tabs = ["全部", "收藏", "活动限定", "特殊造型", "最近使用"];
+			const groups = ["全部作品", ...new Set(modelData.map(m => m.group))];
+			gallery.querySelector("nav").replaceChildren(...tabs.map(tab =>
+				makeButton(tab, tab === filter, () => {
+					filter = tab;
+					group = groups[0];
+					search.value = "";
+					draw(true);
+				})));
+			gallery.querySelector("aside").replaceChildren(...groups.map(item =>
+				makeButton(item, item === group, () => {
+					group = item;
+					draw(true);
+				})));
+			const query = search.value.trim().toLowerCase();
+			const source = filter === "最近使用" ? recent.map(id => modelsById.get(id)) : modelData;
+			const matches = source.filter(m => {
+				if (group !== groups[0] && group !== m.group) return false;
+				if (!(m.zh + m.dir + m.group + m.outfit).toLowerCase().includes(query)) return false;
+				if (filter === "活动限定") return m.outfit === "活动";
+				if (filter === "特殊造型") return !["活动", "默认"].includes(m.outfit);
+				if (filter === "收藏") return favorites.has(m.id);
+				return filter === "最近使用" || m.base === m.id;
+			});
+			const cards = matches.map(m => {
+				const wrap = document.createElement("article");
+				const main = filter === "全部";
+				const active = main ? m.base === current.base : m.id === current.id;
+				const shown = active ? current : m;
+				const card = makeButton(m.zh, active, () => choose(shown.id));
+				card.className = "card";
+				card.title = shown.dir;
+				const img = document.createElement("img");
+				img.alt = "";
+				img.loading = "lazy";
+				img.src = shown.portrait;
+				card.prepend(img);
+				const tag = document.createElement("em");
+				const count = variants(m.base).length;
+				tag.textContent = main ? (count > 1 ? count + " 套" : m.name) : m.outfit;
+				card.append(tag);
+				const starred = favorites.has(shown.id);
+				const star = makeButton(starred ? "★" : "☆", starred, () => {
+					if (starred) favorites.delete(shown.id);
+					else favorites.add(shown.id);
+					localStorage.setItem("live2d-stars", JSON.stringify([...favorites]));
+					draw();
+				});
+				star.className = "star";
+				star.setAttribute("aria-label", "收藏 " + m.zh + " · " + shown.outfit);
+				wrap.append(card, star);
+				return wrap;
+			});
+			grid.replaceChildren(...cards);
+			if (!cards.length) {
+				const empty = document.createElement("p");
+				empty.textContent = query || group !== groups[0] ? "未找到匹配角色" :
+					filter === "收藏" ? "点击头像右上角的 ☆ 收藏造型" : "还没有使用记录";
+				grid.append(empty);
+			}
+			if (reset) grid.scrollTop = 0;
+			const label = document.createElement("b");
+			label.textContent = current.zh + " · " + current.name;
+			gallery.querySelector("footer").replaceChildren(label, ...variants(current.base).map(m =>
+				makeButton(m.outfit === "活动" ? "活动限定" : m.outfit, m.id === current.id, () => choose(m.id))));
+		}
+		const placeGallery = () => {
+			if (!gallery.matches(":popover-open")) return;
+			const box = widget.getBoundingClientRect();
+			const width = gallery.offsetWidth;
+			const left = box.left >= width + 24 ? box.left - width - 12 : box.right + 12;
+			gallery.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + "px";
+			gallery.style.top = Math.max(8, Math.min(box.bottom, innerHeight - 8) - gallery.offsetHeight) + "px";
+		};
+		gallery.addEventListener("toggle", () => {
+			if (!gallery.matches(":popover-open")) return;
+			draw();
+			placeGallery();
+			search.focus({ preventScroll: true });
+		});
+		search.addEventListener("input", () => draw(true));
+		window.addEventListener("resize", placeGallery);
 
 		window.addEventListener("languagechange", () => {
 			chatInput.placeholder = getChatCopy().placeholder;
