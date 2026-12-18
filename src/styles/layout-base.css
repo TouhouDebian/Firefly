@@ -1,11 +1,18 @@
 /* Layout 基础布局样式（从 Layout.astro 内联 <style is:global> 迁出） */
 
-/* Keep the default Live2D position clear without squeezing both sidebars. */
+/* Keep equal gutters and scale Live2D down on compact desktops. */
 @media (min-width: 1024px) {
+  :root {
+    --model-width: clamp(110px, 25vw - 200px, 230px);
+    --model-space: calc(var(--model-width) + max(12px, 1.2vw));
+  }
+  body #live2d-widget:not(.live2d-hidden):not(.live2d-error) {
+    width: var(--model-width);
+    height: calc(var(--model-width) * 1.5);
+  }
   #content-panel-inner, #top-row {
-    --model-space: calc(clamp(150px, 15vw, 230px) + max(12px, 1.2vw));
-    max-width: min(var(--page-width), calc(100% - var(--model-space)));
-    margin-left: max(var(--model-space), calc((100% - var(--page-width)) / 2));
+    max-width: min(var(--page-width), calc(100% - 2 * var(--model-space)));
+    margin-inline: auto;
   }
 }
 
