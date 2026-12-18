@@ -1,11 +1,15 @@
 ---
 import { Icon } from "astro-icon/components";
+import { personas } from "../live2d/personas.js";
 import live2dMessages from "../live2d/messages/messages.json";
 import voiceManifest from "../live2d/messages/voices.json";
 import { url } from "../utils/url-utils";
 
 import { modelOptions } from "../live2d/catalog.js";
 
+const dialogue = Object.fromEntries(
+	Object.entries(personas).map(([id, { style, greetings }]) => [id, { style, greetings }]),
+);
 const modelData = modelOptions.map((model) => ({
 	...model,
 	portrait: url(`/portraits/${model.id}.webp`),
@@ -55,7 +59,7 @@ const voiceData = Object.fromEntries(
 				type="text"
 				maxlength="600"
 				autocomplete="off"
-				placeholder="和她聊聊，或请她解读本文"
+				placeholder="聊一聊，或请我解读本文"
 				aria-label="Message"
 			/>
 			<button id="live2d-chat-send" type="submit" aria-label="Send message">↑</button>
@@ -539,6 +543,7 @@ const voiceData = Object.fromEntries(
 <script
 	is:inline
 	define:vars={{
+		dialogue,
 		live2dMessages,
 		modelData,
 		voiceData,
@@ -587,8 +592,19 @@ const voiceData = Object.fromEntries(
 		const defaultModelId = "alice";
 
 		const modelsById = new Map(modelData.map((model) => [model.id, model]));
-		const spirited = new Set("aya chen cirno flandre joon kogasa koishi lyrica marisa merlin mystia nitori raiko sanae suika suwako tenshi tewi utsuho wriggle yuugi".split(" "));
-		const reserved = new Set("akyuu alice byakuren doremy eiki eirin hina iku kaguya keine letty lunasa momiji patchouli ran reimu rinnosuke sagume sakuya satori shion shou youmu yukari yuuka yuyuko".split(" "));
+		// Tempo is independent of gesture size; a precise speaker can nod quickly
+		// without swaying. Angles are degrees; a positive lift raises the chin.
+		const styles = {
+			still:   { tempo: 0.70, sway: 0.22, tilt: -0.6, lift: 0,   nod: 0.9, voice: 0.62 },
+			precise: { tempo: 0.92, sway: 0.28, tilt: 0,    lift: 0,   nod: 2.6, voice: 0.76 },
+			regal:   { tempo: 0.76, sway: 0.50, tilt: -1.4, lift: 2.3, nod: 1.0, voice: 0.84 },
+			drift:   { tempo: 0.56, sway: 1.18, tilt: 1.5,  lift: 0.3, nod: 0.7, voice: 0.71 },
+			warm:    { tempo: 0.86, sway: 0.82, tilt: 1,    lift: 0,   nod: 2.0, voice: 0.89 },
+			play:    { tempo: 1.04, sway: 1.14, tilt: 2,    lift: 0.6, nod: 1.6, voice: 0.91 },
+			spark:   { tempo: 1.22, sway: 0.97, tilt: -0.8, lift: 1.2, nod: 2.8, voice: 1.00 },
+			beat:    { tempo: 1.08, sway: 1.05, tilt: 0.5,  lift: 0.8, nod: 2.1, voice: 1.00 },
+		};
+		const getStyle = () => styles[dialogue[getBaseCharacterId()].style];
 		const characterIdleProfiles = {
 			akyuu: {
 				bodyY: -0.08,
@@ -615,24 +631,7 @@ const voiceData = Object.fromEntries(
 				mouthForm: 0.18,
 				wingScale: 0.9,
 			},
-			"cirno-event": {
-				bodyY: 0.16,
-				bodyZ: -0.08,
-				angleZ: -0.08,
-				eyeSmile: 0.12,
-				mouthForm: 0.18,
-				wingScale: 0.9,
-			},
 			flandre: {
-				bodyY: 0.12,
-				bodyZ: 0.12,
-				angleZ: 0.08,
-				eyeSmile: 0.18,
-				cheek: 0.04,
-				mouthForm: 0.14,
-				wingScale: 1.12,
-			},
-			"flandre-event": {
 				bodyY: 0.12,
 				bodyZ: 0.12,
 				angleZ: 0.08,
@@ -683,24 +682,7 @@ const voiceData = Object.fromEntries(
 				earScale: 1.18,
 				accessoryScale: 0.75,
 			},
-			"reisen-event": {
-				bodyY: -0.06,
-				bodyZ: 0.05,
-				angleZ: 0.03,
-				cheek: 0.03,
-				mouthForm: -0.02,
-				earScale: 1.18,
-				accessoryScale: 0.75,
-			},
 			remilia: {
-				bodyY: 0.14,
-				bodyZ: -0.1,
-				angleZ: -0.04,
-				eyeSmile: 0.08,
-				mouthForm: 0.15,
-				wingScale: 1.05,
-			},
-			"remilia-event": {
 				bodyY: 0.14,
 				bodyZ: -0.1,
 				angleZ: -0.04,
@@ -717,14 +699,6 @@ const voiceData = Object.fromEntries(
 				accessoryScale: 1.05,
 			},
 			youmu: {
-				bodyX: -0.05,
-				bodyY: -0.02,
-				bodyZ: -0.03,
-				angleZ: -0.02,
-				mouthForm: 0.02,
-				accessoryScale: 0.7,
-			},
-			"youmu-event": {
 				bodyX: -0.05,
 				bodyY: -0.02,
 				bodyZ: -0.03,
@@ -822,7 +796,6 @@ const voiceData = Object.fromEntries(
 		let modelLoadId = 0;
 		let dragState = null;
 		let bubbleTimer = 0;
-		let expressionUntil = 0;
 		let blushUntil = 0;
 		let blinkUntil = 0;
 		let nextBlinkAt = performance.now() + 2400;
@@ -952,8 +925,6 @@ const voiceData = Object.fromEntries(
 			speechProfileStartedAt = now;
 			speechProfileUntil = now + profile.duration;
 			gestureSeed = Math.random() * Math.PI * 2;
-			expressionUntil = Math.max(expressionUntil, speechProfileUntil);
-			blushUntil = Math.max(blushUntil, now + profile.cheek * profile.duration);
 			return profile;
 		};
 
@@ -1169,7 +1140,7 @@ const voiceData = Object.fromEntries(
 				voiceAnalyser.connect(voiceContext.destination);
 			}
 			void voiceContext?.resume().catch(() => {});
-			showSpokenText(getCharacterGreeting(), "happy");
+			showBubble();
 		});
 		window.addEventListener("pagehide", stopVoice);
 		document.addEventListener("visibilitychange", () => { if (document.hidden) stopVoice(); });
@@ -1210,72 +1181,14 @@ const voiceData = Object.fromEntries(
 			return profile;
 		};
 
-		const showBubble = (mood = null) => {
-			const messageIndex = Math.floor(Math.random() * live2dMessages.length);
-			const message = live2dMessages[messageIndex];
-			if (!message) return;
-			const text = message[getCurrentLanguage()] || message.zh;
-			return showSpokenText(text, mood, messageIndex);
+		const showBubble = () => {
+			const { text, mood } = getCharacterGreeting();
+			return showSpokenText(text, mood);
 		};
 
 		const chatHistory = [];
-		let chatPending = false;
+		let chatPending = null;
 		let welcomedCharacterId = null;
-
-		const characterGreetings = {
-			akyuu: {
-				zh: ["欢迎。我会把值得记录的内容认真写下来。"],
-				en: ["Welcome. I will carefully record anything worth remembering."],
-			},
-			alice: {
-				zh: ["请坐。想聊魔法、程序，还是这篇文章？"],
-				en: ["Have a seat. Shall we discuss magic, code, or this article?"],
-			},
-			cirno: {
-				zh: ["最强的我来了！什么问题都放马过来吧！"],
-				en: ["The strongest is here! Bring me any question!"],
-			},
-			flandre: {
-				zh: ["找到你啦☆ 今天想和我聊什么？"],
-				en: ["Found you☆ What shall we talk about today?"],
-			},
-			koishi: {
-				zh: ["咦，我们是刚刚才遇见的吗？来聊天吧。"],
-				en: ["Oh, did we only just meet? Come chat with me."],
-			},
-			marisa: {
-				zh: ["交给我吧，DA☆ZE！今天想研究什么？"],
-				en: ["Leave it to me, DA☆ZE! What are we researching today?"],
-			},
-			mystia: {
-				zh: ["欢迎光临♪ 想听歌，还是想聊点别的？"],
-				en: ["Welcome♪ Would you like a song, or shall we talk?"],
-			},
-			reimu: {
-				zh: ["今日もいい天気☆", "今天也是好天气呢☆", "欢迎来到博丽神社。今天想聊什么？"],
-				en: ["Nice weather again today☆", "Welcome to the Hakurei Shrine. What is on your mind?"],
-			},
-			reisen: {
-				zh: ["欢迎。我会认真听的，请慢慢说。"],
-				en: ["Welcome. I am listening, so take your time."],
-			},
-			remilia: {
-				zh: ["欢迎来到红魔馆。说说你今日的来意吧。"],
-				en: ["Welcome to the Scarlet Devil Mansion. Tell me what brings you here."],
-			},
-			suika: {
-				zh: ["来得正好！坐下来痛快地聊聊吧。"],
-				en: ["Perfect timing! Sit down and let us have a proper chat."],
-			},
-			youmu: {
-				zh: ["我已经准备好了。有什么任务请尽管说。"],
-				en: ["I am ready. Please tell me what needs to be done."],
-			},
-			yuyuko: {
-				zh: ["欢迎呀。边休息边慢慢聊吧。"],
-				en: ["Welcome. Let us relax and take our time talking."],
-			},
-		};
 
 		const chatCopy = {
 			zh: {
@@ -1283,7 +1196,6 @@ const voiceData = Object.fromEntries(
 				offline: "离线",
 				checking: "AI",
 				placeholder: "和她聊聊，或请她解读本文",
-				welcome: "想聊什么？在文章页也可以让我解读当前内容。",
 				error: "DeepSeek 暂时不可用，我先用离线模式陪你。",
 			},
 			en: {
@@ -1291,7 +1203,6 @@ const voiceData = Object.fromEntries(
 				offline: "Offline",
 				checking: "AI",
 				placeholder: "Chat or ask about this article",
-				welcome: "What would you like to talk about? I can also explain the current article.",
 				error: "DeepSeek is unavailable, so I have switched to offline mode.",
 			},
 		};
@@ -1316,23 +1227,24 @@ const voiceData = Object.fromEntries(
 		const getBaseCharacterId = (modelId = currentModelId) =>
 			modelsById.get(modelId)?.base ?? defaultModelId;
 
+		const lastGreeting = new Map();
 		const getCharacterGreeting = (modelId = currentModelId) => {
-			const greetings = characterGreetings[getBaseCharacterId(modelId)]?.[getCurrentLanguage()];
-			const model = modelsById.get(modelId);
-			const fallback = getCurrentLanguage() === "en"
-				? "Hi, I'm " + model.name + ". " + getChatCopy().welcome
-				: "你好，我是" + model.zh + "。" + getChatCopy().welcome;
-			if (!Array.isArray(greetings) || greetings.length === 0) return fallback;
-			return greetings[Math.floor(Math.random() * greetings.length)] || fallback;
+			const id = getBaseCharacterId(modelId);
+			const lines = dialogue[id].greetings;
+			const options = lines.filter(line => line !== lastGreeting.get(id));
+			const line = options[Math.floor(Math.random() * options.length)] ?? lines[0];
+			lastGreeting.set(id, line);
+			return { text: line[getCurrentLanguage()], mood: line.mood };
 		};
 
 		const welcomeCharacter = (modelId = currentModelId, speak = false) => {
-			const baseCharacterId = getBaseCharacterId(modelId);
-			const greeting = getCharacterGreeting(modelId);
-			addChatMessage("assistant", greeting);
-			chatHistory.splice(0, chatHistory.length, { role: "assistant", content: greeting });
-			welcomedCharacterId = baseCharacterId;
-			if (speak) showSpokenText(greeting, "happy");
+			const { text, mood } = getCharacterGreeting(modelId);
+			chatLog.replaceChildren();
+			addChatMessage("assistant", text);
+			chatHistory.length = 0;
+			welcomedCharacterId = getBaseCharacterId(modelId);
+			if (speak) showSpokenText(text, mood);
+			else activateSpeechProfile(0, text, mood);
 		};
 
 		const inferOfflineMood = (text) => {
@@ -1391,7 +1303,7 @@ const voiceData = Object.fromEntries(
 			chatToggle.setAttribute("aria-expanded", "false");
 		};
 
-		const requestOnlineReply = async (payload) => {
+		const requestOnlineReply = async (payload, request) => {
 			let lastError = null;
 			const primary = window.location.hostname.endsWith(".github.io")
 				? "https://blog.thdeb.us.ci/api/live2d-chat"
@@ -1402,6 +1314,7 @@ const voiceData = Object.fromEntries(
 			}
 			for (const apiUrl of endpoints) {
 				const controller = new AbortController();
+				request.controller = controller;
 				const timeout = window.setTimeout(() => controller.abort(), 40_000);
 				try {
 					const response = await fetch(apiUrl, {
@@ -1432,7 +1345,8 @@ const voiceData = Object.fromEntries(
 		const sendChatMessage = async (input) => {
 			const text = String(input ?? "").trim().slice(0, 600);
 			if (!text || chatPending) return;
-			chatPending = true;
+			const request = {};
+			chatPending = request;
 			setChatMode("checking");
 			chatInput.disabled = true;
 			chatSend.disabled = true;
@@ -1447,7 +1361,8 @@ const voiceData = Object.fromEntries(
 						language: getCurrentLanguage(),
 						history: requestHistory,
 						article: getArticleContext(),
-					});
+					}, request);
+				if (chatPending !== request) return;
 				const reply = String(result.reply).slice(0, 700);
 				const mood = String(result.mood || "curious");
 				setChatMode("online");
@@ -1455,16 +1370,18 @@ const voiceData = Object.fromEntries(
 				chatHistory.push({ role: "assistant", content: reply });
 				showSpokenText(reply, mood);
 			} catch {
+				if (chatPending !== request) return;
 				const fallback = getOfflineReply(text);
 				setChatMode("offline");
 				addChatMessage("assistant", `${getChatCopy().error}\n${fallback.reply}`);
 				chatHistory.push({ role: "assistant", content: fallback.reply });
 				showSpokenText(fallback.reply, fallback.mood, fallback.messageIndex);
 			} finally {
-				chatPending = false;
-				chatInput.disabled = false;
-				chatSend.disabled = false;
-				chatInput.focus();
+				if (chatPending === request) {
+					chatPending = null;
+					chatInput.disabled = chatSend.disabled = false;
+					if (!chatPanel.hidden) chatInput.focus();
+				}
 			}
 		};
 
@@ -1506,6 +1423,7 @@ const voiceData = Object.fromEntries(
 
 			const disposeModel = () => {
 				if (live2dModel) {
+					live2dModel.internalModel.off("beforeModelUpdate", syncExpression);
 					live2dApp?.stage.removeChild(live2dModel);
 					live2dModel.destroy();
 					live2dModel = null;
@@ -1544,36 +1462,21 @@ const voiceData = Object.fromEntries(
 					width: widget.clientWidth || canvas.width,
 					height: widget.clientHeight || canvas.height,
 				});
-				const syncExpression = () => {
-					if (!live2dModel) return;
-
-					const now = performance.now();
-					const speechProfile =
-						activeSpeechProfile && now < speechProfileUntil
-							? activeSpeechProfile
-							: null;
-					const speechEase = getSpeechEase(now);
-					syncPoseParameterLock(live2dModel);
-					syncLiveliness(live2dModel, now, speechProfile, speechEase);
-					syncHandPartLock(live2dModel);
-
-					const expressionActive = now < expressionUntil;
-					const blushActive = now < blushUntil;
-					syncSpeechExpression(
-						live2dModel,
-						speechProfile,
-						speechEase,
-						expressionActive,
-						blushActive,
-					);
-				};
-				live2dApp.ticker.add(
-					syncExpression,
-					undefined,
-					(PIXI.UPDATE_PRIORITY?.LOW ?? 0) - 1,
-				);
 			}
 			return live2dApp;
+		};
+
+		// Apply after physics, before Cubism draws and restores saved parameters.
+		// A ticker after render would accumulate additive offsets on the next frame.
+		const syncExpression = () => {
+			if (!live2dModel) return;
+			const now = performance.now();
+			const profile = now < speechProfileUntil ? activeSpeechProfile : null;
+			const ease = getSpeechEase(now);
+			syncPoseParameterLock(live2dModel);
+			syncLiveliness(live2dModel, now, profile, ease);
+			syncHandPartLock(live2dModel);
+			syncSpeechExpression(live2dModel, profile, ease, now);
 		};
 
 		const playTapMotion = (event) => {
@@ -1582,7 +1485,6 @@ const voiceData = Object.fromEntries(
 			widget.classList.remove("live2d-tapped");
 			void widget.offsetWidth;
 			widget.classList.add("live2d-tapped");
-			openModelMouth();
 			if (isUpperModelTap(event)) {
 				blushUntil = performance.now() + 2800;
 			}
@@ -1697,17 +1599,13 @@ const voiceData = Object.fromEntries(
 			return fadeIn * fadeOut;
 		};
 
-		const syncSpeechExpression = (
-			model,
-			profile,
-			ease,
-			expressionActive,
-			blushActive,
-		) => {
-			let mouthOpen = Math.max(
-				expressionActive ? 0.95 : 0,
-				profile ? profile.mouthOpen * ease : 0,
-			);
+		const syncSpeechExpression = (model, profile, ease, now) => {
+			const style = getStyle();
+			const elapsed = (now - speechProfileStartedAt) * style.tempo;
+			const syllable = (1 - Math.cos(elapsed * 0.032)) / 2;
+			const phrase = 0.7 + 0.3 * Math.sin(elapsed * 0.009);
+			let mouthOpen = profile ? profile.mouthOpen * ease * style.voice * syllable * phrase : 0;
+			const blushActive = now < blushUntil;
 			if (voiceAnalyser && !voiceAudio.paused) {
 				voiceAnalyser.getByteTimeDomainData(voiceSamples);
 				const energy = voiceSamples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / voiceSamples.length;
@@ -1718,13 +1616,12 @@ const voiceData = Object.fromEntries(
 			const idleExpressionWeight = profile ? Math.max(0, 1 - ease) : 1;
 			const eyeSmile = Math.max(
 				blushActive ? 0.85 : 0,
-				expressionActive ? 0.35 : 0,
 				profile ? profile.eyeSmile * ease : 0,
 				(idleProfile.eyeSmile ?? 0) * idleExpressionWeight,
 			);
 			const cheek = Math.max(
 				blushActive ? 1 : 0,
-				profile ? profile.cheek * ease : 0,
+				profile ? profile.cheek * ease * style.voice : 0,
 				(idleProfile.cheek ?? 0) * idleExpressionWeight,
 			);
 			const mouthForm =
@@ -1845,7 +1742,9 @@ const voiceData = Object.fromEntries(
 
 		const syncLiveliness = (model, now, profile, speechEase) => {
 				const base = getBaseCharacterId();
-				const energy = spirited.has(base) ? 1.12 : reserved.has(base) ? 0.68 : 0.9;
+				const style = getStyle();
+				const energy = style.tempo;
+				const beat = dialogue[base].style === "beat" ? Math.sin((now - idleStartedAt) * 0.012) : 0;
 				const t = (now - idleStartedAt) / 1000 * energy;
 				const idleProfile = getIdleProfile();
 				const idlePoseWeight = Math.max(0.28, 1 - speechEase * 0.72);
@@ -1863,9 +1762,11 @@ const voiceData = Object.fromEntries(
 					addModelParameter(model, ["ParamAngleZ"], (idleProfile.angleZ ?? 0) * idlePoseWeight, 0.2);
 					addModelParameter(model, ["ParamBodyAngleX"], facingDirection * 4.6 * idlePoseWeight, 0.3);
 					addModelParameter(model, ["ParamAngleX"], facingDirection * 12.5 * idlePoseWeight, 0.36);
-					addModelParameter(model, ["ParamBodyAngleY"], Math.sin(t * 0.34) * 0.35, 0.28);
-				addModelParameter(model, ["ParamBodyAngleZ"], Math.sin(t * 0.42) * 0.26, 0.24);
-				addModelParameter(model, ["ParamAngleZ"], Math.sin(t * 0.38) * 0.24, 0.2);
+					const sway = Math.sin(t * 1.45) * style.sway;
+				addModelParameter(model, ["ParamBodyAngleY"], beat * 0.45 + Math.sin(t * 1.1) * 0.3);
+				addModelParameter(model, ["ParamBodyAngleZ"], sway * 0.8);
+				addModelParameter(model, ["ParamAngleZ"], style.tilt + sway + beat * 0.55);
+				addModelParameter(model, ["ParamAngleY"], style.lift - beat * 0.72);
 				addModelParameter(model, ["ParamAngleX"], pointerFocus.x * 9.5 * trackingWeight, 0.48);
 				addModelParameter(model, ["ParamAngleY"], -pointerFocus.y * 6.5 * trackingWeight, 0.44);
 				addModelParameter(model, ["ParamEyeBallX"], pointerFocus.x * 0.68 * trackingWeight, 0.55);
@@ -1877,6 +1778,12 @@ const voiceData = Object.fromEntries(
 					Math.sin((now - speechProfileStartedAt) / 130 + gestureSeed) * 0.5 +
 					0.5;
 				const gesture = profile.gesture;
+				const elapsed = (now - speechProfileStartedAt) * energy;
+				const nod = Math.sin(Math.min(1, elapsed / 780) * Math.PI) * style.nod;
+				const lift = profile.mood === "proud" ? 3 : profile.mood === "shy" ? -3 : 0;
+				const tilt = profile.mood === "curious" ? 2 : profile.mood === "cute" ? -3 : 0;
+				addModelParameter(model, ["ParamAngleY"], (lift - nod) * speechEase);
+				addModelParameter(model, ["ParamAngleZ"], tilt * speechEase * style.voice);
 				const pulse = (0.64 + wave * 0.2) * speechEase * energy;
 
 				addModelParameter(model, ["ParamBodyAngleX"], gesture.bodyX * pulse, 0.32);
@@ -1938,19 +1845,11 @@ const voiceData = Object.fromEntries(
 
 			if (now > nextBlinkAt) {
 				blinkUntil = now + 140;
-				nextBlinkAt = now + 2400 + Math.random() * 3200;
+				nextBlinkAt = now + (2400 + Math.random() * 2700) / Math.sqrt(energy);
 			}
 			if (now < blinkUntil) {
 				setModelParameter(model, ["ParamEyeLOpen", "ParamEyeROpen", "ParamEyeOpen"], 0.08);
 			}
-		};
-
-		const openModelMouth = () => {
-			if (!live2dModel) return;
-
-			expressionUntil = Math.max(expressionUntil, performance.now() + 900);
-			setModelParameter(live2dModel, ["ParamMouthOpenY", "PARAM_MOUTH_OPEN_Y"], 1);
-			setModelParameter(live2dModel, ["ParamEyeLSmile", "ParamEyeRSmile"], 1);
 		};
 
 		const getMotionEntries = (motions) =>
@@ -2076,8 +1975,6 @@ const voiceData = Object.fromEntries(
 				pointerFocus.targetX = clamp((event.clientX / window.innerWidth - 0.5) * 2, -1, 1);
 				pointerFocus.targetY = clamp((event.clientY / window.innerHeight - 0.5) * 2, -1, 1);
 				pointerFocus.lastAt = performance.now();
-				const rect = canvas.getBoundingClientRect();
-				live2dModel?.focus?.(event.clientX - rect.left, event.clientY - rect.top);
 			});
 
 		const loadModel = async (model = getSelectedModel(), forceReload = false) => {
@@ -2137,7 +2034,6 @@ const voiceData = Object.fromEntries(
 				poseParameterLock = handPose?.parameterLock ?? null;
 				idleStartedAt = performance.now();
 				blushUntil = 0;
-				expressionUntil = 0;
 			loadedModel.interactive = true;
 			loadedModel.buttonMode = true;
 			loadedModel.on("hit", triggerLive2DInteraction);
@@ -2145,6 +2041,7 @@ const voiceData = Object.fromEntries(
 			app.stage.addChild(loadedModel);
 			widget.classList.add("live2d-ready");
 			live2dModel = loadedModel;
+			loadedModel.internalModel.on("beforeModelUpdate", syncExpression);
 			syncPoseParameterLock(loadedModel);
 				syncHandPartLock(loadedModel);
 				fitModelToWidget(loadedModel, app);
@@ -2190,7 +2087,13 @@ const voiceData = Object.fromEntries(
 			const changed = model.base !== getBaseCharacterId();
 			localStorage.setItem(modelStorageKey, id);
 			syncModelSelect();
-			if (changed) welcomeCharacter(id, true);
+			if (changed) {
+				chatPending?.controller?.abort();
+				chatPending = null;
+				chatInput.disabled = chatSend.disabled = false;
+				setChatMode("checking");
+				welcomeCharacter(id, true);
+			}
 			if (!widget.classList.contains("live2d-hidden")) loadModel(model, true);
 		};
 		const gallery = document.getElementById("l2-gallery");
@@ -2307,6 +2210,7 @@ const voiceData = Object.fromEntries(
 		window.addEventListener("resize", placeGallery);
 
 		window.addEventListener("languagechange", () => {
+			if (welcomedCharacterId && !chatHistory.length) welcomeCharacter();
 			chatInput.placeholder = getChatCopy().placeholder;
 			setChatMode(chatState.dataset.mode || "checking");
 		});
