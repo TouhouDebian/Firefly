@@ -63,11 +63,14 @@ const cleanText = (value, limit) =>
 		.trim()
 		.slice(0, limit);
 
-const GITHUB_PAGES_ORIGIN = "https://touhoudebian.github.io";
+const BLOG_ORIGINS = new Set([
+	"https://touhoudebian.github.io",
+	"https://blog.thdeb.us.ci",
+]);
 
 const getCorsHeaders = (request) => {
 	const origin = request.headers.get("origin");
-	return origin === GITHUB_PAGES_ORIGIN
+	return BLOG_ORIGINS.has(origin)
 		? {
 				"access-control-allow-origin": origin,
 				"access-control-allow-methods": "POST, OPTIONS",
@@ -200,8 +203,8 @@ export async function onRequestPost(context) {
 	const requestUrl = new URL(request.url);
 	if (
 		requestOrigin &&
-		new URL(requestOrigin).host !== requestUrl.host &&
-		requestOrigin !== GITHUB_PAGES_ORIGIN
+		requestOrigin !== requestUrl.origin &&
+		!BLOG_ORIGINS.has(requestOrigin)
 	) {
 		return jsonResponse({ offline: true, error: "Origin rejected" }, 403);
 	}
@@ -303,7 +306,7 @@ export async function onRequestPost(context) {
 
 export function onRequestOptions(context) {
 	const origin = context.request.headers.get("origin");
-	if (origin !== GITHUB_PAGES_ORIGIN) {
+	if (!BLOG_ORIGINS.has(origin)) {
 		return new Response(null, { status: 403 });
 	}
 	return new Response(null, {

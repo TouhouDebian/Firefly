@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { onRequestPost } from "../functions/api/live2d-chat.js";
+import { onRequestOptions, onRequestPost } from "../functions/api/live2d-chat.js";
+
+test("backup endpoint allows only the blog frontends", () => {
+	for (const origin of ["https://blog.thdeb.us.ci", "https://touhoudebian.github.io", "https://example.com"]) {
+		const request = new Request("https://thdeb-blog.pages.dev/api/live2d-chat", {
+			method: "OPTIONS", headers: { origin },
+		});
+		const result = onRequestOptions({ request });
+		assert.equal(result.headers.get("access-control-allow-origin"), origin.endsWith("example.com") ? null : origin);
+	}
+});
 
 const answer = (content, finish_reason = "stop") =>
 	Response.json({ choices: [{ message: { content }, finish_reason }] });

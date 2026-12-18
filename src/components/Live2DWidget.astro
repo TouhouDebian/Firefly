@@ -1490,10 +1490,14 @@ const voiceData = Object.fromEntries(
 
 		const requestOnlineReply = async (payload) => {
 			let lastError = null;
-			const apiUrl = window.location.hostname.endsWith(".github.io")
+			const primary = window.location.hostname.endsWith(".github.io")
 				? "https://blog.thdeb.us.ci/api/live2d-chat"
 				: "/api/live2d-chat";
-			for (let attempt = 0; attempt < 2; attempt += 1) {
+			const endpoints = [primary];
+			if (["blog.thdeb.us.ci", "touhoudebian.github.io"].includes(location.hostname)) {
+				endpoints.push("https://thdeb-blog.pages.dev/api/live2d-chat");
+			}
+			for (const apiUrl of endpoints) {
 				const controller = new AbortController();
 				const timeout = window.setTimeout(() => controller.abort(), 40_000);
 				try {
@@ -1515,7 +1519,6 @@ const voiceData = Object.fromEntries(
 				} catch (error) {
 					lastError = error;
 					if (controller.signal.aborted) break;
-					if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 450));
 				} finally {
 					window.clearTimeout(timeout);
 				}
