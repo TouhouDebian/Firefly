@@ -598,7 +598,12 @@ const voiceData = Object.fromEntries(
 		yukkuriBase: url("/vendor/yukkuri/"),
 	}}
 >
-	(() => {
+	(function initLive2D() {
+		const narrow = window.matchMedia("(max-width: 1023px)");
+		if (narrow.matches) {
+			narrow.addEventListener("change", initLive2D, { once: true });
+			return;
+		}
 		const widget = document.getElementById("live2d-widget");
 		const canvas = document.getElementById("live2d-canvas");
 		const toggle = document.getElementById("live2d-toggle");
@@ -617,7 +622,7 @@ const voiceData = Object.fromEntries(
 		const status = document.getElementById("live2d-status");
 		const bubble = document.getElementById("live2d-bubble");
 
-		if (!widget || !canvas || !toggle || !reset || !chatToggle || !chatPanel || !chatClose || !chatName || !chatState || !chatLog || !chatForm || !chatInput || !chatSend || !select || !status || !bubble || window.matchMedia("(max-width: 1023px)").matches) {
+		if (!widget || !canvas || !toggle || !reset || !chatToggle || !chatPanel || !chatClose || !chatName || !chatState || !chatLog || !chatForm || !chatInput || !chatSend || !select || !status || !bubble) {
 			return;
 		}
 
@@ -916,7 +921,6 @@ const voiceData = Object.fromEntries(
 		let live2dRuntimeReady = false;
 		let live2dApp = null;
 		let live2dModel = null;
-		let resizeModel = null;
 		let modelLoadId = 0;
 		let dragState = null;
 		let bubbleTimer = 0;
@@ -1598,10 +1602,6 @@ const voiceData = Object.fromEntries(
 				neutralHandPartLock = null;
 				poseParameterLock = null;
 				neutralPoseParameterLock = null;
-				if (resizeModel) {
-					window.removeEventListener("resize", resizeModel);
-					resizeModel = null;
-				}
 				live2dLoaded = false;
 			};
 
@@ -1631,7 +1631,8 @@ const voiceData = Object.fromEntries(
 					antialias: true,
 					autoDensity: true,
 					resolution: Math.min(window.devicePixelRatio || 1, 2),
-					resizeTo: widget,
+					width: widget.clientWidth || canvas.width,
+					height: widget.clientHeight || canvas.height,
 				});
 				const syncExpression = () => {
 					if (!live2dModel) return;
@@ -2400,6 +2401,13 @@ const voiceData = Object.fromEntries(
 		};
 
 		const fitModelToWidget = (model, app) => {
+			if (model !== live2dModel || widget.classList.contains("live2d-hidden")) return;
+			const width = widget.clientWidth;
+			const height = widget.clientHeight;
+			if (!width || !height) return;
+			if (app.screen.width !== width || app.screen.height !== height) {
+				app.renderer.resize(width, height);
+			}
 			model.scale.set(1);
 			model.position.set(0, 0);
 
@@ -2516,10 +2524,6 @@ const voiceData = Object.fromEntries(
 				window.setTimeout(() => fitModelToWidget(loadedModel, app), 2600);
 				window.setTimeout(() => fitModelToWidget(loadedModel, app), 3400);
 
-			resizeModel = () => {
-				fitModelToWidget(loadedModel, app);
-			};
-			window.addEventListener("resize", resizeModel);
 			live2dLoaded = true;
 			live2dLoading = false;
 		};
@@ -2616,13 +2620,18 @@ const voiceData = Object.fromEntries(
 		widget.addEventListener("pointercancel", endDrag);
 
 		window.addEventListener("resize", () => {
-			const rect = widget.getBoundingClientRect();
-			setPosition(rect.left, bottomOffset, false);
+			if (narrow.matches) return;
+			restorePosition();
 			syncChatDirection();
 		});
 
+		// Refit only after layout has restored a nonzero canvas container.
+		new ResizeObserver(() => {
+			if (live2dModel && live2dApp) fitModelToWidget(live2dModel, live2dApp);
+		}).observe(widget);
+
 		const recoverLive2D = () => {
-			if (widget.classList.contains("live2d-hidden")) return;
+			if (narrow.matches || widget.classList.contains("live2d-hidden")) return;
 
 			if (live2dModel && live2dApp) {
 				live2dApp.ticker.start();
