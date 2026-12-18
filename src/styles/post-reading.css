@@ -1,0 +1,46 @@
+/* The post node is replaced by Swup, so these rules also follow client navigation. */
+#post-container .markdown-content {
+    font-size: var(--reading-size, clamp(17px, 1.25vw, 18px));
+    line-height: 1.85;
+}
+#post-container .markdown-content p {
+    margin-block: 1em;
+    line-height: inherit;
+}
+body:has(#post-container) :is(#left-sidebar-wrapper, #left-sidebar-dynamic, #mobile-bottom-sidebar, #category-bar-wrapper),
+body:has(#post-container):not(:has(#post-container .markdown-content :is(h1,h2,h3))) :is(#right-sidebar-static, #right-sidebar-dynamic, #floating-toc-wrapper) {
+    display: none;
+}
+body:not(.immersive-reading):has(#post-container) #content-panel-inner {
+    width: 100%;
+    max-width: 90rem;
+}
+body:not(.immersive-reading) #main-grid:has(#post-container) {
+    grid-template-columns: minmax(0, 56rem);
+    justify-content: center;
+}
+@media (min-width: 1280px) {
+    body:not(.immersive-reading) #main-grid:has(#post-container .markdown-content :is(h1,h2,h3)) {
+        grid-template-columns: minmax(10rem, 1fr) minmax(0, 56rem) minmax(10rem, 1fr);
+    }
+    #main-grid:has(#post-container .markdown-content :is(h1,h2,h3)) #content-column {
+        grid-column: 2;
+    }
+}
+@media (max-width: 1279px) {
+    body:has(#post-container) :is(#right-sidebar-static, #right-sidebar-dynamic) {
+        display: none;
+    }
+}
+@media (min-width: 1024px) and (max-width: 1599px) {
+    body:has(#post-container) #live2d-widget:not(.live2d-hidden):not(.live2d-error) {
+        width: clamp(96px, 50vw - 30rem, 210px);
+        height: auto;
+        aspect-ratio: 2 / 3;
+    }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+    body:has(#post-container) #live2d-widget:not(.live2d-hidden):not(.live2d-error) {
+        width: 96px;
+    }
+}

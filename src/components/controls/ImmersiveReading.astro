@@ -13,8 +13,31 @@ import { i18n } from "@/i18n/translation";
   class="hide"
 />
 
+<div id="reading-tools" class="flex flex-col gap-2 pointer-events-auto">
+  <button type="button" class="card-base size-12 font-bold text-(--primary)" data-delta="1" aria-label="放大正文">A+</button>
+  <button type="button" class="card-base size-12 font-bold text-(--primary)" data-delta="-1" aria-label="缩小正文">A−</button>
+  <button type="button" class="card-base size-12 font-bold text-(--primary)" data-theme-toggle aria-label="切换深浅色">◐</button>
+</div>
+<style>
+  :global(body:not(.immersive-reading)) #reading-tools { display: none; }
+</style>
 <script>
+  import { DARK_MODE, LIGHT_MODE } from "@/constants/constants";
+  import { setTheme } from "@/utils/setting-utils";
   import { initImmersiveReading } from "@/utils/immersive-reading-utils";
 
   initImmersiveReading();
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>("#reading-tools button");
+    if (!button) return;
+    const root = document.documentElement;
+    if (button.hasAttribute("data-theme-toggle")) {
+      setTheme(root.classList.contains("dark") ? LIGHT_MODE : DARK_MODE);
+      return;
+    }
+    const article = document.querySelector("#post-container .markdown-content");
+    if (!article) return;
+    const size = Number.parseFloat(getComputedStyle(article).fontSize) + Number(button.dataset.delta);
+    root.style.setProperty("--reading-size", Math.max(15, Math.min(26, size)) + "px");
+  });
 </script>

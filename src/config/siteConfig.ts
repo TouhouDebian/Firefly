@@ -241,7 +241,7 @@ export const siteConfig: SiteConfig = {
 			// 进入文章页是否默认开启沉浸阅读
 			defaultOn: false,
 			// 沉浸阅读中是否显示目录栏
-			tocEnabled: true,
+			tocEnabled: false,
 			// 目录栏位置："left" | "right"
 			tocPosition: "left",
 		},

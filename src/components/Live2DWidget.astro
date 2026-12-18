@@ -130,7 +130,7 @@ const voiceData = Object.fromEntries(
 	</button>
 	<select id="live2d-model-select" aria-label="Select Live2D model">
 		{modelOptions.map((model) => (
-			<option value={model.id} selected={model.id === "flandre"}>
+			<option value={model.id} selected={model.id === "alice"}>
 				{model.name}
 			</option>
 		))}
@@ -140,7 +140,7 @@ const voiceData = Object.fromEntries(
 	<div id="live2d-bubble" aria-live="polite"></div>
 	<section id="live2d-chat-panel" aria-label="Live2D chat" hidden>
 		<header id="live2d-chat-header">
-			<strong id="live2d-chat-name">Flandre</strong>
+			<strong id="live2d-chat-name">Alice</strong>
 			<span id="live2d-chat-state" data-mode="checking">AI</span>
 			<button id="live2d-chat-close" type="button" aria-label="Close Live2D chat">×</button>
 		</header>
@@ -160,7 +160,7 @@ const voiceData = Object.fromEntries(
 	<div id="live2d-credits">
 		<a
 			id="live2d-credit"
-			href="https://github.com/n0099/TouhouCannonBall-Live2d-Models/tree/main/Flandre"
+			href="https://github.com/n0099/TouhouCannonBall-Live2d-Models/tree/main/Alice"
 			target="_blank"
 			rel="noopener noreferrer"
 		>
@@ -182,7 +182,7 @@ const voiceData = Object.fromEntries(
 <style>
 	#live2d-widget {
 		position: fixed;
-		left: max(0.75rem, env(safe-area-inset-left));
+		right: max(0.75rem, env(safe-area-inset-right));
 		bottom: max(0.75rem, env(safe-area-inset-bottom));
 		z-index: 60;
 		width: clamp(150px, 15vw, 230px);
@@ -627,7 +627,7 @@ const voiceData = Object.fromEntries(
 
 		const positionStorageKey = "live2d-position";
 		const modelStorageKey = "live2d-model";
-		const defaultModelId = "flandre";
+		const defaultModelId = "alice";
 		const legacyDefaultModelIds = new Set(["remilia-event"]);
 		const modelsById = new Map(modelData.map((model) => [model.id, model]));
 			const preservedDefaultPoseModelIds = new Set([
@@ -943,8 +943,8 @@ const voiceData = Object.fromEntries(
 			const bottomOffset = 12;
 			const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-			const getDefaultPosition = () => ({
-			x: Math.max(12, window.innerWidth * 0.012),
+		const getDefaultPosition = () => ({
+			x: document.documentElement.clientWidth - widget.offsetWidth - Math.max(12, window.innerWidth * 0.012),
 			bottom: bottomOffset,
 		});
 
@@ -2632,6 +2632,9 @@ const voiceData = Object.fromEntries(
 
 		// Refit only after layout has restored a nonzero canvas container.
 		new ResizeObserver(() => {
+			if (!widget.offsetWidth) return;
+			if (!dragState) restorePosition();
+			syncChatDirection();
 			if (live2dModel && live2dApp) fitModelToWidget(live2dModel, live2dApp);
 		}).observe(widget);
 
