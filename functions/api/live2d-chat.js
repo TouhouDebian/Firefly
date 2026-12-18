@@ -1,3 +1,5 @@
+import { characters } from "../../src/live2d/catalog.js";
+
 const ALLOWED_MOODS = new Set([
 	"curious",
 	"happy",
@@ -16,6 +18,10 @@ const EMOTICONS = {
 };
 
 const CHARACTER_PROFILES = {
+	...Object.fromEntries(characters.map(({ name, zh }) => [
+		name.toLowerCase(),
+		`${zh}（${name}）。请按东方Project中该角色的性格、经历和说话习惯自然交流。`,
+	])),
 	akyuu:
 		"稗田阿求。温和有礼，记忆力极强，以幻想乡编纂者的口吻观察和记录；必要时会认真指出风险与史料的不确定性。",
 	alice:

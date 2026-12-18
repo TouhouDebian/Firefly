@@ -4,98 +4,7 @@ import live2dMessages from "../live2d/messages/messages.json";
 import voiceManifest from "../live2d/messages/voices.json";
 import { url } from "../utils/url-utils";
 
-const modelOptions = [
-	{
-		id: "akyuu",
-		name: "Akyuu",
-		path: "/model/Akyuu/object_live2d_098_901.asset/object_live2d_098_901.asset.model3.json",
-	},
-	{
-		id: "alice",
-		name: "Alice",
-		path: "/model/Alice/object_live2d_014_101.asset/object_live2d_014_101.asset.model3.json",
-	},
-	{
-		id: "cirno",
-		name: "Cirno",
-		path: "/model/Cirno/object_live2d_005_101.asset/object_live2d_005_101.asset.model3.json",
-	},
-	{
-		id: "cirno-event",
-		name: "Cirno (Event)",
-		path: "/model/Cirno (Event)/object_live2d_005_501.asset/object_live2d_005_501.asset.model3.json",
-	},
-	{
-		id: "flandre",
-		name: "Flandre",
-		path: "/model/Flandre/object_live2d_011_101.asset/object_live2d_011_101.asset.model3.json",
-	},
-	{
-		id: "flandre-event",
-		name: "Flandre (Event)",
-		path: "/model/Flandre (Event)/object_live2d_011_501.asset/object_live2d_011_501.asset.model3.json",
-	},
-	{
-		id: "koishi",
-		name: "Koishi",
-		path: "/model/Koishi/object_live2d_054_101.asset/object_live2d_054_101.asset.model3.json",
-	},
-	{
-		id: "marisa",
-		name: "Marisa",
-		path: "/model/Marisa/object_live2d_002_101.asset/object_live2d_002_101.asset.model3.json",
-	},
-	{
-		id: "mystia",
-		name: "Mystia",
-		path: "/model/Mystia/object_live2d_025_101.asset/object_live2d_025_101.asset.model3.json",
-	},
-	{
-		id: "reimu",
-		name: "Reimu",
-		path: "/model/Reimu/object_live2d_001_101.asset/object_live2d_001_101.asset.model3.json",
-	},
-	{
-		id: "reisen",
-		name: "Reisen",
-		path: "/model/Reisen/object_live2d_028_101.asset/object_live2d_028_101.asset.model3.json",
-	},
-	{
-		id: "reisen-event",
-		name: "Reisen (Event)",
-		path: "/model/Reisen (Event)/object_live2d_028_501.asset/object_live2d_028_501.asset.model3.json",
-	},
-	{
-		id: "remilia",
-		name: "Remilia",
-		path: "/model/Remilia/object_live2d_010_101.asset/object_live2d_010_101.asset.model3.json",
-	},
-	{
-		id: "remilia-event",
-		name: "Remilia (Event)",
-		path: "/model/Remilia (Event)/object_live2d_010_501.asset/object_live2d_010_501.asset.model3.json",
-	},
-	{
-		id: "suika",
-		name: "Suika",
-		path: "/model/Suika/object_live2d_023_101.asset/object_live2d_023_101.asset.model3.json",
-	},
-	{
-		id: "youmu",
-		name: "Youmu",
-		path: "/model/Youmu/object_live2d_019_101.asset/object_live2d_019_101.asset.model3.json",
-	},
-	{
-		id: "youmu-event",
-		name: "Youmu (Event)",
-		path: "/model/Youmu (Event)/object_live2d_019_501.asset/object_live2d_019_501.asset.model3.json",
-	},
-	{
-		id: "yuyuko",
-		name: "Yuyuko",
-		path: "/model/Yuyuko/object_live2d_020_101.asset/object_live2d_020_101.asset.model3.json",
-	},
-];
+import { modelOptions } from "../live2d/catalog.js";
 
 const modelData = modelOptions.map((model) => ({
 	...model,
@@ -128,13 +37,18 @@ const voiceData = Object.fromEntries(
 		<span class="voice-off"><Icon name="material-symbols:volume-off-rounded" /></span>
 		<span class="voice-on" hidden><Icon name="material-symbols:volume-up-rounded" /></span>
 	</button>
-	<select id="live2d-model-select" aria-label="Select Live2D model">
-		{modelOptions.map((model) => (
-			<option value={model.id} selected={model.id === "alice"}>
-				{model.name}
-			</option>
-		))}
-	</select>
+	<div id="live2d-picker">
+		<select id="live2d-model-select" aria-label="按作品选择角色">
+			{Array.from(new Set(modelOptions.map(m => m.group))).map(group => (
+				<optgroup label={group}>
+					{modelOptions.filter(m => m.group === group && m.id === m.base).map(m => (
+						<option value={m.id} selected={m.id === "alice"}>{m.zh} · {m.name}</option>
+					))}
+				</optgroup>
+			))}
+		</select>
+		<select id="live2d-outfit" aria-label="换装" hidden></select>
+	</div>
 	<canvas id="live2d-canvas"></canvas>
 	<div id="live2d-status" aria-live="polite">Live2D loading</div>
 	<div id="live2d-bubble" aria-live="polite"></div>
@@ -277,7 +191,7 @@ const voiceData = Object.fromEntries(
 	#live2d-reset,
 	#live2d-chat-toggle,
 	#live2d-voice-toggle,
-	#live2d-model-select,
+	#live2d-picker,
 	#live2d-credits {
 		position: absolute;
 		pointer-events: auto;
@@ -289,7 +203,7 @@ const voiceData = Object.fromEntries(
 	#live2d-widget:hover #live2d-reset,
 	#live2d-widget:hover #live2d-chat-toggle,
 	#live2d-widget:hover #live2d-voice-toggle,
-	#live2d-widget:hover #live2d-model-select,
+	#live2d-widget:hover #live2d-picker,
 	#live2d-widget:hover #live2d-credits {
 		opacity: 1;
 	}
@@ -301,7 +215,7 @@ const voiceData = Object.fromEntries(
 	#live2d-widget.live2d-hidden #live2d-chat-toggle,
 	#live2d-widget.live2d-hidden #live2d-voice-toggle,
 	#live2d-widget.live2d-hidden #live2d-chat-panel,
-	#live2d-widget.live2d-hidden #live2d-model-select,
+	#live2d-widget.live2d-hidden #live2d-picker,
 	#live2d-widget.live2d-hidden #live2d-credits {
 		display: none;
 	}
@@ -358,10 +272,17 @@ const voiceData = Object.fromEntries(
 	#live2d-voice-toggle:focus-visible { opacity: 1; }
 	#live2d-voice-toggle span[hidden] { display: none; }
 
-	#live2d-model-select {
+	#live2d-picker {
 		top: 2.1rem;
 		right: 0.25rem;
-		max-width: min(8.5rem, calc(100% - 0.5rem));
+		display: grid;
+		justify-items: end;
+		gap: 0.2rem;
+		max-width: calc(100% - 0.5rem);
+	}
+
+	#live2d-picker select {
+		max-width: min(10rem, 100%);
 		border-radius: 999px;
 		border: 0;
 		background: rgba(0, 0, 0, 0.45);
@@ -370,7 +291,9 @@ const voiceData = Object.fromEntries(
 		padding: 0.25rem 1.4rem 0.25rem 0.55rem;
 	}
 
-	#live2d-model-select option {
+	#live2d-picker optgroup,
+	#live2d-picker option {
+		background: white;
 		color: black;
 	}
 
@@ -628,59 +551,10 @@ const voiceData = Object.fromEntries(
 		const positionStorageKey = "live2d-position";
 		const modelStorageKey = "live2d-model";
 		const defaultModelId = "alice";
-		const legacyDefaultModelIds = new Set(["remilia-event"]);
+		const outfit = document.getElementById("live2d-outfit");
 		const modelsById = new Map(modelData.map((model) => [model.id, model]));
-			const preservedDefaultPoseModelIds = new Set([
-				"koishi",
-				"marisa",
-				"reimu",
-				"reisen",
-				"youmu-event",
-				"yuyuko",
-			]);
-			const stableSleeveModelIds = new Set(["akyuu"]);
-			const characterPoseMotionPreferences = {
-				akyuu: [[10, 11, 12, 13, 14, 15]],
-				alice: [[30, 31, 32, 33, 34, 35]],
-				cirno: [
-					[10, 11, 12, 13, 14, 15],
-					[40, 41, 42, 43, 44, 45],
-					[50, 51, 52, 53, 54, 55],
-				],
-				"cirno-event": [
-					[10, 11, 12, 13, 14, 15],
-					[40, 41, 42, 43, 44, 45],
-					[50, 51, 52, 53, 54, 55],
-				],
-				flandre: [
-					[50, 51, 52, 53, 54, 55],
-					[20, 21, 22, 23, 24, 25],
-					[40, 41, 42, 43, 44, 45],
-				],
-				"flandre-event": [
-					[20, 21, 22, 23, 24, 25],
-					[40, 41, 42, 43, 44, 45],
-					[50, 51, 52, 53, 54, 55],
-				],
-				mystia: [
-					[30, 31, 32, 33, 34, 35],
-					[40, 41, 42, 43, 44, 45],
-					[20, 21, 22, 23, 24, 25],
-				],
-				remilia: [[50, 51, 52, 53, 54, 55]],
-				"remilia-event": [[40, 41, 42, 43, 44, 45]],
-				"reisen-event": [[10, 11, 12, 13, 14, 15]],
-				suika: [
-					[30, 31, 32, 33, 34, 35],
-					[20, 21, 22, 23, 24, 25],
-					[10, 11, 12, 13, 14, 15],
-				],
-				youmu: [
-					[30, 31, 32, 33, 34, 35],
-					[40, 41, 42, 43, 44, 45],
-					[20, 21, 22, 23, 24, 25],
-				],
-			};
+		const spirited = new Set("aya chen cirno flandre joon kogasa koishi lyrica marisa merlin mystia nitori raiko sanae suika suwako tenshi tewi utsuho wriggle yuugi".split(" "));
+		const reserved = new Set("akyuu alice byakuren doremy eiki eirin hina iku kaguya keine letty lunasa momiji patchouli ran reimu rinnosuke sagume sakuya satori shion shou youmu yukari yuuka yuyuko".split(" "));
 		const characterIdleProfiles = {
 			akyuu: {
 				bodyY: -0.08,
@@ -920,10 +794,7 @@ const voiceData = Object.fromEntries(
 		let nextBlinkAt = performance.now() + 2400;
 			let idleStartedAt = performance.now();
 			let handPartLock = null;
-			let neutralHandPartLock = null;
 			let poseParameterLock = null;
-			let neutralPoseParameterLock = null;
-			let poseStartedAt = performance.now();
 			let lastInteractionAt = 0;
 			let activeSpeechProfile = null;
 			let speechProfileUntil = 0;
@@ -1406,11 +1277,14 @@ const voiceData = Object.fromEntries(
 		};
 
 		const getBaseCharacterId = (modelId = currentModelId) =>
-			String(modelId || defaultModelId).replace(/-event$/, "");
+			modelsById.get(modelId)?.base ?? defaultModelId;
 
 		const getCharacterGreeting = (modelId = currentModelId) => {
 			const greetings = characterGreetings[getBaseCharacterId(modelId)]?.[getCurrentLanguage()];
-			const fallback = getChatCopy().welcome;
+			const model = modelsById.get(modelId);
+			const fallback = getCurrentLanguage() === "en"
+				? "Hi, I'm " + model.name + ". " + getChatCopy().welcome
+				: "你好，我是" + model.zh + "。" + getChatCopy().welcome;
 			if (!Array.isArray(greetings) || greetings.length === 0) return fallback;
 			return greetings[Math.floor(Math.random() * greetings.length)] || fallback;
 		};
@@ -1532,7 +1406,7 @@ const voiceData = Object.fromEntries(
 			try {
 				const result = await requestOnlineReply({
 						message: text,
-						character: currentModelId,
+						character: getBaseCharacterId(),
 						language: getCurrentLanguage(),
 						history: requestHistory,
 						article: getArticleContext(),
@@ -1559,16 +1433,20 @@ const voiceData = Object.fromEntries(
 
 		const getSelectedModel = () => {
 			const storedModelId = localStorage.getItem(modelStorageKey);
-			if (legacyDefaultModelIds.has(storedModelId)) {
-				localStorage.removeItem(modelStorageKey);
-				return modelsById.get(defaultModelId) ?? modelData[0];
-			}
+
 			return modelsById.get(storedModelId) ?? modelsById.get(defaultModelId) ?? modelData[0];
 		};
 
 		const syncModelSelect = () => {
 			const selectedModel = getSelectedModel();
-			select.value = selectedModel.id;
+			currentModelId = selectedModel.id;
+			select.value = selectedModel.base;
+			const variants = modelData.filter(m => m.base === selectedModel.base);
+			outfit.replaceChildren(...variants.map(m => new Option(m.outfit, m.id)));
+			outfit.value = selectedModel.id;
+			outfit.hidden = variants.length < 2;
+			document.getElementById("live2d-credit").href =
+				"https://github.com/n0099/TouhouCannonBall-Live2d-Models/tree/main/" + encodeURIComponent(selectedModel.dir);
 			chatName.textContent = selectedModel.name;
 		};
 
@@ -1600,9 +1478,7 @@ const voiceData = Object.fromEntries(
 					live2dModel = null;
 				}
 				handPartLock = null;
-				neutralHandPartLock = null;
 				poseParameterLock = null;
-				neutralPoseParameterLock = null;
 				live2dLoaded = false;
 			};
 
@@ -1742,7 +1618,7 @@ const voiceData = Object.fromEntries(
 
 			const getIdleProfile = () =>
 				characterIdleProfiles[currentModelId] ??
-				characterIdleProfiles[defaultModelId] ??
+				characterIdleProfiles[getBaseCharacterId()] ??
 				{};
 
 			const getWidgetFacingDirection = () => {
@@ -1771,46 +1647,13 @@ const voiceData = Object.fromEntries(
 			}
 		};
 
-			const easeInOut = (value) => {
-				const clamped = Math.min(1, Math.max(0, value));
-				return clamped * clamped * (3 - clamped * 2);
-			};
+		const syncHandPartLock = (model) => {
+			for (const [id, opacity] of handPartLock ?? []) setModelPartOpacity(model, id, opacity);
+		};
 
-			const getPoseBlend = (now = performance.now()) => {
-				const holdMs = 2100;
-				const transitionMs = 1100;
-				return easeInOut((now - poseStartedAt - holdMs) / transitionMs);
-			};
-
-			const syncHandPartLock = (model) => {
-				const poseBlend = getPoseBlend();
-				const activeHandPartLock =
-					poseBlend < 0.65 && neutralHandPartLock
-						? neutralHandPartLock
-						: handPartLock ?? neutralHandPartLock;
-				if (!activeHandPartLock) return;
-				for (const [partId, opacity] of activeHandPartLock) {
-					setModelPartOpacity(model, partId, opacity);
-				}
-			};
-
-			const syncPoseParameterLock = (model) => {
-				if (!poseParameterLock && !neutralPoseParameterLock) return;
-				const poseBlend = getPoseBlend();
-				const parameterIds = new Set([
-					...(neutralPoseParameterLock?.keys() ?? []),
-					...(poseParameterLock?.keys() ?? []),
-				]);
-				for (const parameterId of parameterIds) {
-					const neutralValue = neutralPoseParameterLock?.get(parameterId) ?? 0;
-					const poseValue = poseParameterLock?.get(parameterId) ?? neutralValue;
-					setModelParameter(
-						model,
-						[parameterId],
-						neutralValue + (poseValue - neutralValue) * poseBlend,
-					);
-				}
-			};
+		const syncPoseParameterLock = (model) => {
+			for (const [id, value] of poseParameterLock ?? []) setModelParameter(model, [id], value);
+		};
 
 		const getSpeechEase = (now) => {
 			if (!activeSpeechProfile || now >= speechProfileUntil) return 0;
@@ -1937,47 +1780,6 @@ const voiceData = Object.fromEntries(
 			);
 			addModelParameter(model, ["ParamEarR"], -tiny * 0.48 * earScale, 0.1);
 
-			if (!stableSleeveModelIds.has(currentModelId)) {
-				addModelParameter(
-					model,
-					[
-						"ParamLeftSleeveRotation",
-						"ParamLeftFrontSleeveRotation",
-						"ParamLeftSleeveFrontRotation",
-						"ParamLeftSleeveRotationZ",
-						"ParamLeftFrontSleeveRotationZ",
-						"ParamSleeveLeft",
-						"ParamSleeveLeftOpen",
-						"ParamSleeveMoveL",
-						"ParamSleeveZL",
-					],
-					soft * 0.1 * accessoryScale,
-					0.06,
-				);
-				addModelParameter(
-					model,
-					[
-						"ParamRightSleeveRotation",
-						"ParamRightFrontSleeveRotation",
-						"ParamRightSleeveFrontRotation",
-						"ParamRightSleeveRotationZ",
-						"ParamRightFrontSleeveRotationZ",
-						"ParamSleeveRight",
-						"ParamSleeveRightOpen",
-						"ParamSleeveMoveR",
-						"ParamSleeveZR",
-					],
-					-slow * 0.1 * accessoryScale,
-					0.06,
-				);
-				addModelParameter(
-					model,
-					["ParamSleeveLeftFrontAndBack", "ParamSleeveRightFrontAndBack"],
-					offset * 0.09 * accessoryScale,
-					0.05,
-				);
-			}
-
 			addModelParameter(model, ["ParamChainLShake"], soft * 0.44 * accessoryScale, 0.14);
 			addModelParameter(model, ["ParamChainRShake"], slow * 0.44 * accessoryScale, 0.14);
 
@@ -2009,7 +1811,9 @@ const voiceData = Object.fromEntries(
 		};
 
 		const syncLiveliness = (model, now, profile, speechEase) => {
-				const t = (now - idleStartedAt) / 1000;
+				const base = getBaseCharacterId();
+				const energy = spirited.has(base) ? 1.12 : reserved.has(base) ? 0.68 : 0.9;
+				const t = (now - idleStartedAt) / 1000 * energy;
 				const idleProfile = getIdleProfile();
 				const idlePoseWeight = Math.max(0.28, 1 - speechEase * 0.72);
 				const focusIsFresh = now - pointerFocus.lastAt < 2600;
@@ -2017,7 +1821,7 @@ const voiceData = Object.fromEntries(
 				const focusTargetY = focusIsFresh ? pointerFocus.targetY : 0;
 					pointerFocus.x += (focusTargetX - pointerFocus.x) * 0.16;
 					pointerFocus.y += (focusTargetY - pointerFocus.y) * 0.16;
-					const trackingWeight = Math.max(0.35, 1 - speechEase * 0.5);
+					const trackingWeight = Math.max(0.35, 1 - speechEase * 0.5) * Math.min(energy, 1);
 					const facingDirection = getWidgetFacingDirection();
 					setModelParameter(model, ["ParamBreath"], 0.5 + Math.sin(t * 1.25) * 0.18);
 					addModelParameter(model, ["ParamBodyAngleX"], (idleProfile.bodyX ?? 0) * idlePoseWeight, 0.22);
@@ -2040,7 +1844,7 @@ const voiceData = Object.fromEntries(
 					Math.sin((now - speechProfileStartedAt) / 130 + gestureSeed) * 0.5 +
 					0.5;
 				const gesture = profile.gesture;
-				const pulse = (0.64 + wave * 0.2) * speechEase;
+				const pulse = (0.64 + wave * 0.2) * speechEase * energy;
 
 				addModelParameter(model, ["ParamBodyAngleX"], gesture.bodyX * pulse, 0.32);
 				addModelParameter(model, ["ParamBodyAngleY"], gesture.bodyY * pulse, 0.32);
@@ -2130,165 +1934,6 @@ const voiceData = Object.fromEntries(
 			return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
 		};
 
-			const shuffleNumbers = (numbers) => {
-				const result = [...numbers];
-				for (let index = result.length - 1; index > 0; index -= 1) {
-					const randomIndex = Math.floor(Math.random() * (index + 1));
-					[result[index], result[randomIndex]] = [result[randomIndex], result[index]];
-				}
-				return result;
-			};
-
-			const selectMotionByNumbers = (motionEntries, motionNumbers) => {
-				for (const motionNumber of motionNumbers) {
-					const entry = motionEntries.find(
-						(entry) => getMotionNumber(entry.motion) === motionNumber,
-					);
-					if (entry) return entry;
-				}
-				return null;
-			};
-
-			const selectPoseMotion = (motions) => {
-				const motionEntries = getMotionEntries(motions);
-				if (!motionEntries.length) return null;
-
-				const preferenceGroups = preservedDefaultPoseModelIds.has(currentModelId)
-					? null
-					: characterPoseMotionPreferences[currentModelId];
-				if (Array.isArray(preferenceGroups) && preferenceGroups.length) {
-					const availableGroups = preferenceGroups
-						.map((group) =>
-							group.filter((motionNumber) =>
-								motionEntries.some(
-									(entry) => getMotionNumber(entry.motion) === motionNumber,
-								),
-							),
-						)
-						.filter((group) => group.length);
-					const selectedGroup =
-						availableGroups[Math.floor(Math.random() * availableGroups.length)];
-					const selectedMotion = selectedGroup
-						? selectMotionByNumbers(motionEntries, shuffleNumbers(selectedGroup))
-						: null;
-					if (selectedMotion) return selectedMotion;
-				}
-
-				const preferredNumbers = [
-					10,
-					11,
-					12,
-					13,
-					14,
-					15,
-					30,
-					31,
-					32,
-					33,
-					34,
-					35,
-					20,
-					21,
-					22,
-					23,
-					24,
-					25,
-					40,
-					41,
-					42,
-					43,
-					44,
-					45,
-					50,
-					51,
-					52,
-					53,
-					54,
-					55,
-				];
-				const preferredMotion = selectMotionByNumbers(motionEntries, preferredNumbers);
-				if (preferredMotion) return preferredMotion;
-
-				return motionEntries
-					.filter((entry) => getMotionNumber(entry.motion) < 40)
-				.sort(
-					(a, b) =>
-						Math.abs(getMotionNumber(a.motion) - 20) -
-						Math.abs(getMotionNumber(b.motion) - 20),
-					)[0] ?? motionEntries[0];
-			};
-
-			const selectNeutralMotion = (motions) => {
-				const motionEntries = getMotionEntries(motions);
-				if (!motionEntries.length) return null;
-				return (
-					selectMotionByNumbers(motionEntries, [10, 11, 12, 13, 14, 15]) ??
-					selectMotionByNumbers(motionEntries, [1, 2, 3, 4, 5, 6, 7, 8]) ??
-					motionEntries[0]
-				);
-			};
-
-		const getHandSide = (partId) => {
-			const normalized = partId.replace(/[_-]/g, "").toLowerCase();
-			if (normalized.includes("lefthand") || normalized.includes("handl")) {
-				return "left";
-			}
-			if (
-				normalized.includes("righthand") ||
-				normalized.includes("handr") ||
-				normalized.includes("rghithand")
-			) {
-				return "right";
-			}
-			return null;
-		};
-
-		const getCurveStartValue = (curve) => {
-			const value = Number(curve?.Segments?.[1]);
-			return Number.isFinite(value) ? value : 0;
-		};
-
-		const createHandPartLock = (selectedMotionJson, allMotionJsons = []) => {
-			const handsBySide = new Map();
-			const visibleBySide = new Map();
-			const collectCurve = (curve, side, shouldUseVisibleValue) => {
-				if (curve?.Target !== "PartOpacity" || typeof curve.Id !== "string") return;
-
-				if (!handsBySide.has(side)) handsBySide.set(side, []);
-				const sideParts = handsBySide.get(side);
-				if (!sideParts.includes(curve.Id)) sideParts.push(curve.Id);
-
-				const value = getCurveStartValue(curve);
-				const current = visibleBySide.get(side);
-				if (shouldUseVisibleValue && value > 0.001 && (!current || value > current.value)) {
-					visibleBySide.set(side, { id: curve.Id, value });
-				}
-			};
-
-			for (const motionJson of allMotionJsons) {
-				for (const curve of motionJson?.Curves ?? []) {
-					const side = getHandSide(curve?.Id ?? "");
-					if (!side) continue;
-					collectCurve(curve, side, false);
-				}
-			}
-
-			for (const curve of selectedMotionJson?.Curves ?? []) {
-				const side = getHandSide(curve?.Id ?? "");
-				if (!side) continue;
-				collectCurve(curve, side, true);
-			}
-
-				const opacityMap = new Map();
-				for (const [side, partIds] of handsBySide) {
-					const visibleId = visibleBySide.get(side)?.id;
-					if (!visibleId) continue;
-					for (const partId of partIds) {
-						opacityMap.set(partId, partId === visibleId ? 1 : 0);
-					}
-			}
-			return opacityMap.size ? opacityMap : null;
-		};
 
 			const isPoseParameterId = (id) => {
 				const isBodyPoseParameter =
@@ -2304,75 +1949,25 @@ const voiceData = Object.fromEntries(
 				);
 			};
 
-			const normalizePoseParameterValue = (id, value) => {
-				if (/hand.*order|order.*hand/i.test(id)) {
-					return Math.max(value, 0.85);
+		// Use a single authored frame for hands, arms and layer order. Never blend
+		// incompatible hand sprites or mix a costume with another model's pose.
+		const loadHandPartLock = async (model) => {
+			try {
+				const settings = await (await fetch(model.path)).json();
+				const entry = getMotionEntries(settings.FileReferences.Motions)
+					.find(({ motion }) => getMotionNumber(motion) === 10);
+				const path = new URL(entry.motion.File, new URL(model.path, window.location.href));
+				const frame = await (await fetch(path)).json();
+				const lock = new Map();
+				const parameterLock = new Map();
+				for (const { Target, Id, Segments } of frame.Curves) {
+					if (!Number.isFinite(Segments?.[1])) continue;
+					if (Target === "PartOpacity" && /hand|arm/i.test(Id)) lock.set(Id, Segments[1]);
+					if (Target === "Parameter" && isPoseParameterId(Id)) parameterLock.set(Id, Segments[1]);
 				}
-				return value;
-			};
-
-			const createPoseParameterLock = (motionJson) => {
-			const parameterMap = new Map();
-			for (const curve of motionJson?.Curves ?? []) {
-				if (
-					curve?.Target !== "Parameter" ||
-					typeof curve.Id !== "string" ||
-					!isPoseParameterId(curve.Id)
-				) {
-					continue;
-				}
-					parameterMap.set(
-						curve.Id,
-						normalizePoseParameterValue(curve.Id, getCurveStartValue(curve)),
-					);
-				}
-			return parameterMap.size ? parameterMap : null;
-		};
-
-			const loadHandPartLock = async (model) => {
-				try {
-					const settingsResponse = await fetch(model.path);
-					if (!settingsResponse.ok) return null;
-					const settings = await settingsResponse.json();
-					const motions = settings.FileReferences?.Motions;
-					const motionEntries = getMotionEntries(motions);
-					const selectedMotion = selectPoseMotion(motions);
-					const neutralMotion = selectNeutralMotion(motions);
-					if (!selectedMotion) return null;
-
-					const fetchMotionJson = async (entry) => {
-						const file = entry?.motion?.File ?? entry?.motion?.file;
-						if (!file) return null;
-
-						const motionUrl = new URL(file, new URL(model.path, window.location.href));
-						const motionResponse = await fetch(motionUrl);
-						return motionResponse.ok ? motionResponse.json() : null;
-					};
-
-					const motionJson = await fetchMotionJson(selectedMotion);
-					const neutralMotionJson = await fetchMotionJson(neutralMotion);
-					if (!motionJson) return null;
-					const allMotionJsons = (
-						await Promise.all(
-							motionEntries.map(async (entry) => {
-								try {
-									return fetchMotionJson(entry);
-								} catch {
-									return null;
-								}
-						}),
-					)
-				).filter(Boolean);
-					return {
-						lock: createHandPartLock(motionJson, allMotionJsons),
-						neutralLock: createHandPartLock(neutralMotionJson, allMotionJsons),
-						parameterLock: createPoseParameterLock(motionJson),
-						neutralParameterLock: createPoseParameterLock(neutralMotionJson),
-						motion: selectedMotion,
-						neutralMotion,
-					};
+				return lock.size ? { lock, parameterLock } : null;
 			} catch (error) {
-				console.debug("Live2D hand pose lock failed:", error);
+				console.warn("Live2D pose unavailable", model.id, error);
 				return null;
 			}
 		};
@@ -2485,34 +2080,29 @@ const voiceData = Object.fromEntries(
 				console.debug("Live2D model failed:", model.path, error);
 			}
 
+			const handPose = await handPartLockPromise;
 			if (loadId !== modelLoadId) {
 				loadedModel?.destroy?.();
 				return;
 			}
 
-				if (!loadedModel) {
+				if (!loadedModel || !handPose) {
+					loadedModel?.destroy?.();
 					live2dLoading = false;
 					widget.classList.add("live2d-error");
 					setStatus("Live2D model failed");
 					console.error("Live2D model could not be loaded.", model);
 					if (!forceReload && loadId === modelLoadId) {
-						window.setTimeout(() => loadModel(model, true), 900);
+						window.setTimeout(() => {
+							if (loadId === modelLoadId) loadModel(model, true);
+						}, 900);
 					}
 					return;
 				}
-
-			const handPose = await handPartLockPromise;
-			if (loadId !== modelLoadId) {
-				loadedModel.destroy();
-				return;
-			}
 				disposeModel();
 				handPartLock = handPose?.lock ?? null;
-				neutralHandPartLock = handPose?.neutralLock ?? null;
 				poseParameterLock = handPose?.parameterLock ?? null;
-				neutralPoseParameterLock = handPose?.neutralParameterLock ?? null;
 				idleStartedAt = performance.now();
-				poseStartedAt = performance.now();
 				blushUntil = 0;
 				expressionUntil = 0;
 			loadedModel.interactive = true;
@@ -2561,17 +2151,17 @@ const voiceData = Object.fromEntries(
 			void sendChatMessage(message);
 		});
 
-		select.addEventListener("change", () => {
-			const selectedModel = modelsById.get(select.value) ?? modelsById.get(defaultModelId);
-			if (!selectedModel) return;
-			localStorage.setItem(modelStorageKey, selectedModel.id);
-			currentModelId = selectedModel.id;
-			chatName.textContent = selectedModel.name;
-			welcomeCharacter(selectedModel.id, true);
-			if (!widget.classList.contains("live2d-hidden")) {
-				loadModel(selectedModel, true);
-			}
-		});
+		const switchModel = (id) => {
+			const model = modelsById.get(id);
+			if (!model || id === currentModelId) return;
+			const changed = model.base !== getBaseCharacterId();
+			localStorage.setItem(modelStorageKey, id);
+			syncModelSelect();
+			if (changed) welcomeCharacter(id, true);
+			if (!widget.classList.contains("live2d-hidden")) loadModel(model, true);
+		};
+		select.addEventListener("change", () => switchModel(select.value));
+		outfit.addEventListener("change", () => switchModel(outfit.value));
 
 		window.addEventListener("languagechange", () => {
 			chatInput.placeholder = getChatCopy().placeholder;
