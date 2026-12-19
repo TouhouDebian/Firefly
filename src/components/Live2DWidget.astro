@@ -799,27 +799,23 @@ const voiceData = Object.fromEntries(
 		let blushUntil = 0;
 		let blinkUntil = 0;
 		let nextBlinkAt = performance.now() + 2400;
-			let idleStartedAt = performance.now();
-			let handPartLock = null;
-			let poseParameterLock = null;
-			let lastInteractionAt = 0;
-			let activeSpeechProfile = null;
-			let speechProfileUntil = 0;
-			let speechProfileStartedAt = 0;
-			let gestureSeed = 0;
-			let currentModelId = defaultModelId;
-			const pointerFocus = {
-				clientX: null,
-				clientY: null,
-				x: 0,
-				y: 0,
-				targetX: 0,
-				targetY: 0,
-				lastAt: 0,
-			};
+		let idleStartedAt = performance.now();
+		let handPartLock = null;
+		let poseParameterLock = null;
+		let accessories = [];
+		let lastInteractionAt = 0;
+		let activeSpeechProfile = null;
+		let speechProfileUntil = 0;
+		let speechProfileStartedAt = 0;
+		let gestureSeed = 0;
+		let currentModelId = defaultModelId;
+		const pointerFocus = {
+			clientX: 0, clientY: 0, active: false, facing: -1,
+			x: 0, y: 0, headX: 0, headY: 0, frame: performance.now(),
+		};
 
-			const bottomOffset = 12;
-			const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+		const bottomOffset = 12;
+		const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 		const getDefaultPosition = () => ({
 			x: document.documentElement.clientWidth - widget.offsetWidth - Math.max(12, window.innerWidth * 0.012),
@@ -1457,6 +1453,7 @@ const voiceData = Object.fromEntries(
 
 			const disposeModel = () => {
 				if (live2dModel) {
+					live2dModel.internalModel.off("beforeMotionUpdate", updateGaze);
 					live2dModel.internalModel.off("beforeModelUpdate", syncExpression);
 					live2dApp?.stage.removeChild(live2dModel);
 					live2dModel.destroy();
@@ -1585,15 +1582,39 @@ const voiceData = Object.fromEntries(
 			return Array.from(ids).findIndex((id) => getCubismIdValue(id) === targetId);
 		};
 
-			const getIdleProfile = () =>
-				characterIdleProfiles[currentModelId] ??
-				characterIdleProfiles[getBaseCharacterId()] ??
-				{};
+		const getIdleProfile = () =>
+			characterIdleProfiles[currentModelId] ??
+			characterIdleProfiles[getBaseCharacterId()] ??
+			{};
 
-			const getWidgetFacingDirection = () => {
-				const rect = widget.getBoundingClientRect();
-				return rect.left + rect.width / 2 < window.innerWidth / 2 ? 1 : -1;
-			};
+		// The built-in focus controller turns the head before physics runs, so
+		// ribbons and hair also respond. Eyes catch up faster than the head.
+		const updateGaze = () => {
+			if (!live2dModel) return;
+			const now = performance.now();
+			const dt = clamp(now - pointerFocus.frame, 0, 64);
+			pointerFocus.frame = now;
+			const rect = canvas.getBoundingClientRect();
+			if (!rect.width || !rect.height) return;
+			pointerFocus.facing = rect.left + rect.width / 2 < innerWidth / 2 ? 1 : -1;
+			const dx = pointerFocus.clientX - rect.left - rect.width * 0.5;
+			const dy = rect.top + rect.height * 0.33 - pointerFocus.clientY;
+			const active = pointerFocus.active && !dragState && !document.hidden;
+			const x = active ? Math.tanh(dx / rect.width) : 0;
+			const y = active ? Math.tanh(dy / (rect.height * 0.7)) : 0;
+			const eyes = 1 - Math.exp(-dt / (active ? 85 : 260));
+			const head = 1 - Math.exp(-dt * getStyle().tempo / (active ? 235 : 410));
+			pointerFocus.x += (x - pointerFocus.x) * eyes;
+			pointerFocus.y += (y - pointerFocus.y) * eyes;
+			pointerFocus.headX += (x - pointerFocus.headX) * head;
+			pointerFocus.headY += (y - pointerFocus.headY) * head;
+			const weight = (0.82 + getStyle().voice * 0.18) * (1 - getSpeechEase(now) * 0.15);
+			live2dModel.internalModel.focusController.focus(
+				pointerFocus.headX * 0.39 * weight,
+				pointerFocus.headY * 0.30 * weight,
+				true,
+			);
+		};
 
 		const setModelPartOpacity = (model, partId, value) => {
 			const coreModel = getCoreModel(model);
@@ -1635,15 +1656,18 @@ const voiceData = Object.fromEntries(
 
 		const syncSpeechExpression = (model, profile, ease, now) => {
 			const style = getStyle();
-			const elapsed = (now - speechProfileStartedAt) * style.tempo;
-			const syllable = (1 - Math.cos(elapsed * 0.032)) / 2;
-			const phrase = 0.7 + 0.3 * Math.sin(elapsed * 0.009);
-			let mouthOpen = profile ? profile.mouthOpen * ease * style.voice * syllable * phrase : 0;
+			const elapsed = (now - speechProfileStartedAt) * (0.6 + 0.4 * style.tempo);
+			const syllable = 0.5 - 0.5 * Math.cos(elapsed * 0.029 + Math.sin(elapsed * 0.011));
+			const phrase = 0.84 + 0.16 * Math.sin(elapsed * 0.009);
+			const aperture = profile ? 0.42 + 0.36 * profile.mouthOpen + 0.22 * style.voice : 0;
+			let mouthOpen = aperture * ease * Math.sqrt(syllable) * phrase;
 			const blushActive = now < blushUntil;
 			if (voiceAnalyser && !voiceAudio.paused) {
 				voiceAnalyser.getByteTimeDomainData(voiceSamples);
 				const energy = voiceSamples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / voiceSamples.length;
-				voiceMouth = voiceMouth * 0.4 + Math.min(1, Math.sqrt(energy) * 4) * 0.6;
+				const level = Math.sqrt(energy);
+				const target = Math.min(1, Math.sqrt(Math.max(0, level - 0.008) * 6));
+				voiceMouth += (target - voiceMouth) * (target > voiceMouth ? 0.78 : 0.43);
 				mouthOpen = voiceMouth;
 			}
 			const idleProfile = getIdleProfile();
@@ -1667,7 +1691,9 @@ const voiceData = Object.fromEntries(
 			setModelParameter(model, ["ParamMouthOpenY", "PARAM_MOUTH_OPEN_Y"], mouthOpen);
 			setModelParameter(model, ["ParamEyeLSmile", "ParamEyeRSmile"], eyeSmile);
 			setModelParameter(model, ["ParamCheek"], cheek);
-			setModelParameter(model, ["ParamMouthForm", "ParamMouthFormScale"], mouthForm);
+			// Smile/frown is signed; mouth scale stays at the model's neutral size.
+			setModelParameter(model, ["ParamMouthForm"], mouthForm);
+			setModelParameter(model, ["ParamMouthFormScale"], 1);
 			setModelParameter(
 				model,
 				["ParamBrowLY", "ParamBrowRY"],
@@ -1688,73 +1714,101 @@ const voiceData = Object.fromEntries(
 			);
 		};
 
-		const syncAccessoryBreathing = (model, t, idleProfile) => {
-			const accessoryScale = idleProfile.accessoryScale ?? 1;
-			const dollScale = idleProfile.dollScale ?? accessoryScale;
-			const wingScale = idleProfile.wingScale ?? 0;
-			const earScale = idleProfile.earScale ?? accessoryScale;
-			const wispScale = idleProfile.wispScale ?? accessoryScale;
-			const soft = Math.sin(t * 0.64);
-			const slow = Math.sin(t * 0.42 + 0.6);
-			const offset = Math.sin(t * 0.78 + 1.1);
-			const tiny = Math.sin(t * 1.05 + 0.35);
+		// Select only continuous controls exposed by this costume. Cubism physics
+		// supplies the natural follow-through; these are small additive offsets.
+		const accessoryKind = (id, physical) => {
+			if (/^ParamDoll(?:Angle)?[XY]$/.test(id)) return "doll";
+			if (/^Param(?:Sowl[XY]2?|WillOTheWhisp\d[XY])$/.test(id)) return "spirit";
+			if (/^Param(?:DrumMoveY|TramY|KeyboardY|ViolinRotationY)$/.test(id)) return "music";
+			if (/^ParamWing(?:[LR](?:Rotation)?|Shake)$/.test(id)) return "wing";
+			if (/^ParamEar[LR]$/.test(id)) return "ear";
+			if (!physical) return null;
+			if (/^Param(?:Hat)?Wing/.test(id)) return "wing";
+			if (/Crystal/i.test(id)) return "crystal";
+			if (/Earring|Bell|Chain|Necklace|Basket|Rope|GourdString|Cameraband/i.test(id)) return "weight";
+			if (/Ear|SenseOfTouch/i.test(id)) return "ear";
+			if (id === "ParamSoulSwing") return "spirit";
+			if (/^Param(?:BC)?Tail/i.test(id)) return "tail";
+			if (/Ribb?on|Tassel|Shide|Frill|Scarf|Skarf|Muffler|Feather|Tie|Leaf|Lace|String|Tamabusa/i.test(id)) return "cloth";
+			if (/Hair|Cowlick/i.test(id)) return "hair";
+			if (/Hat|Cap|Kanzashi|Acce|Decoration|HeadBill|Waist|Stole|Shirt|Apron|Hakama|Jacket|Haori|Pants|Skirt|Mantle|Fur|Belt|UmbrellaShake|BottleWater|Liliy|Effectyure|^ParamShake/i.test(id)) return "trim";
+			return null;
+		};
 
-			addModelParameter(model, ["ParamDollX"], soft * 0.9 * dollScale, 0.26);
-			addModelParameter(model, ["ParamDollY"], offset * 0.82 * dollScale, 0.26);
-			addModelParameter(model, ["ParamDollAngleX"], slow * 1.45 * dollScale, 0.32);
-			addModelParameter(model, ["ParamDollAngleY"], soft * 1.15 * dollScale, 0.3);
-
-			if (wingScale > 0) {
-				const idleWing = Math.sin(t * 0.34 + 0.25) * 0.07 + Math.sin(t * 0.18) * 0.025;
-				const wingLift = Math.sin(t * 0.28 + 1.1) * 0.08;
-				const wingRotation = Math.sin(t * 0.22 + 0.6) * 0.075;
-				addModelParameter(
-					model,
-					[
-						"ParamWingLZ",
-						"ParamWingLEmoRotation",
-					"ParamWingL",
-					"ParamWingLRotation",
-						"ParamWingLOpen",
-					],
-					idleWing * wingScale,
-					0.11,
-				);
-				addModelParameter(
-					model,
-				[
-					"ParamWingRZ",
-					"ParamWingREmoRotation",
-					"ParamWingR",
-					"ParamWingRRotation",
-						"ParamWingROpen",
-					],
-					idleWing * wingScale,
-					0.11,
-				);
-				addModelParameter(model, ["ParamWingRotation"], wingRotation * wingScale, 0.08);
-				addModelParameter(model, ["ParamWingLY", "ParamWingRY"], wingLift * wingScale, 0.05);
+		const collectAccessories = (model) => {
+			const core = getCoreModel(model);
+			const params = core.getModel?.()?.parameters ?? core._model?.parameters;
+			const outputs = model.internalModel.physics?._physicsRig?.outputs ?? [];
+			const physics = new Set(outputs.map(o => getCubismIdValue(o.destination.id)));
+			const parts = [];
+			if (!params) return parts;
+			for (const [index, id] of params.ids.entries()) {
+				const limit = params.maximumValues[index];
+				// Exclude switches, hand poses, sprite order, and one-sided controls.
+				if (!(limit > 0) || params.minimumValues[index] !== -limit ||
+					params.defaultValues[index] !== 0 || /Order|Shadow|Arm|Hand|Wrist|Sleeve/i.test(id)) continue;
+				const kind = accessoryKind(id, physics.has(id));
+				if (!kind) continue;
+				const number = Number(id.match(/\d+/)?.[0] ?? 0);
+				const right = /Right|R(?:$|\d|S$|Shake|Yure|Swing|Rotation)|\drs?$/.test(id);
+				const phase = (number % 10) * 0.46 + (right ? 0.32 : 0) + (/\d[RL]?S$/.test(id) ? 0.28 : 0);
+				parts.push({ index, kind, limit, phase, vertical: /Y\d?$/.test(id) });
 			}
+			return parts;
+		};
 
-			addModelParameter(
-				model,
-				["ParamEarL", "ParamEarRAngleZ"],
-				tiny * 0.48 * earScale,
-				0.1,
-			);
-			addModelParameter(model, ["ParamEarR"], -tiny * 0.48 * earScale, 0.1);
-
-			addModelParameter(model, ["ParamChainLShake"], soft * 0.44 * accessoryScale, 0.14);
-			addModelParameter(model, ["ParamChainRShake"], slow * 0.44 * accessoryScale, 0.14);
-
-			addModelParameter(model, ["ParamWillOTheWhisp1X"], soft * 0.58 * wispScale, 0.12);
-			addModelParameter(model, ["ParamWillOTheWhisp1Y"], offset * 0.48 * wispScale, 0.12);
-			addModelParameter(model, ["ParamWillOTheWhisp2X"], -slow * 0.54 * wispScale, 0.12);
-			addModelParameter(model, ["ParamWillOTheWhisp2Y"], soft * 0.42 * wispScale, 0.12);
-			addModelParameter(model, ["ParamWillOTheWhisp3X"], offset * 0.52 * wispScale, 0.12);
-			addModelParameter(model, ["ParamWillOTheWhisp3Y"], -slow * 0.45 * wispScale, 0.12);
-
-			addModelParameter(model, ["ParamEyeHiLightShake"], tiny * 0.1 * accessoryScale, 0.05);
+		const syncAccessories = (model, t, base, idle, speech, beat, wing) => {
+			const core = getCoreModel(model);
+			const lag = pointerFocus.headX - pointerFocus.x;
+			const lift = 1 + 0.24 * speech;
+			const wingTempo = base === "mystia" ? 2.3 : base === "remilia" ? 1.05 : 1.6;
+			const wingSize = base === "cirno" ? 0.028 : 0.068;
+			const tailTempo = base === "ran" ? 0.94 : base === "chen" || base === "rin" ? 2.15 : 1.36;
+			for (const { index, kind, limit, phase, vertical } of accessories) {
+				const soft = Math.sin(t * 1.45 - phase);
+				let offset = 0;
+				switch (kind) {
+					case "hair":
+						offset = 0.028 * soft + 0.018 * lag;
+						break;
+					case "cloth":
+						offset = 0.075 * soft + 0.022 * Math.sin(2.35 * t - phase) + 0.055 * lag;
+						break;
+					case "trim":
+						offset = 0.043 * soft;
+						break;
+					case "weight":
+						offset = 0.047 * Math.sin(t * 1.04 - phase - 0.65) + 0.025 * lag;
+						break;
+					case "tail":
+						offset = 0.105 * Math.sin(t * tailTempo - phase) + 0.042 * lag;
+						break;
+					case "ear": {
+						const twitch = Math.max(0, Math.cos(t * 1.38 - phase)) ** 30;
+						offset = (0.04 * soft + 0.12 * twitch * Math.sin(t * 9 - phase)) * (idle.earScale ?? 1);
+						break;
+					}
+					case "wing":
+						offset = wingSize * (idle.wingScale ?? 1) *
+							(Math.sin(t * wingTempo - phase * 0.3) - speech * wing * 0.36 + beat * 0.14);
+						break;
+					case "crystal":
+						offset = 0.09 * Math.sin(t * wingTempo - phase * 0.3 - 0.56) + 0.035 * lag;
+						break;
+					case "doll":
+						offset = (vertical ? Math.cos(t * 1.68) : Math.sin(t * 1.1)) *
+							(0.18 * (idle.dollScale ?? 0.34) + 0.053 * speech * (idle.dollSpeechScale ?? 0.36));
+						break;
+					case "spirit":
+						offset = (vertical ? Math.cos(t * 1.45 - phase * 3) : Math.sin(t - phase * 3)) *
+							0.087 * (idle.wispScale ?? 1);
+						break;
+					case "music":
+						offset = 0.035 * soft + 0.017 * beat;
+						break;
+				}
+				core.addParameterValueByIndex(index, limit * offset * lift * (idle.accessoryScale ?? 1));
+			}
 		};
 
 		const syncAkyuuLoweredArms = (model, speechEase) => {
@@ -1775,38 +1829,25 @@ const voiceData = Object.fromEntries(
 		};
 
 		const syncLiveliness = (model, now, profile, speechEase) => {
-				const base = getBaseCharacterId();
-				const style = getStyle();
-				const energy = style.tempo;
-				const beat = dialogue[base].style === "beat" ? Math.sin((now - idleStartedAt) * 0.012) : 0;
-				const t = (now - idleStartedAt) / 1000 * energy;
-				const idleProfile = getIdleProfile();
-				const idlePoseWeight = Math.max(0.28, 1 - speechEase * 0.72);
-				const focusIsFresh = now - pointerFocus.lastAt < 2600;
-				const focusTargetX = focusIsFresh ? pointerFocus.targetX : 0;
-				const focusTargetY = focusIsFresh ? pointerFocus.targetY : 0;
-					pointerFocus.x += (focusTargetX - pointerFocus.x) * 0.16;
-					pointerFocus.y += (focusTargetY - pointerFocus.y) * 0.16;
-					const trackingWeight = Math.max(0.35, 1 - speechEase * 0.5) * Math.min(energy, 1);
-					const facingDirection = getWidgetFacingDirection();
-					setModelParameter(model, ["ParamBreath"], 0.5 + Math.sin(t * 1.25) * 0.18);
-					addModelParameter(model, ["ParamBodyAngleX"], (idleProfile.bodyX ?? 0) * idlePoseWeight, 0.22);
-					addModelParameter(model, ["ParamBodyAngleY"], (idleProfile.bodyY ?? 0) * idlePoseWeight, 0.22);
-					addModelParameter(model, ["ParamBodyAngleZ"], (idleProfile.bodyZ ?? 0) * idlePoseWeight, 0.22);
-					addModelParameter(model, ["ParamAngleZ"], (idleProfile.angleZ ?? 0) * idlePoseWeight, 0.2);
-					addModelParameter(model, ["ParamBodyAngleX"], facingDirection * 4.6 * idlePoseWeight, 0.3);
-					addModelParameter(model, ["ParamAngleX"], facingDirection * 12.5 * idlePoseWeight, 0.36);
-					const sway = Math.sin(t * 1.45) * style.sway;
-				addModelParameter(model, ["ParamBodyAngleY"], beat * 0.45 + Math.sin(t * 1.1) * 0.3);
-				addModelParameter(model, ["ParamBodyAngleZ"], sway * 0.8);
-				addModelParameter(model, ["ParamAngleZ"], style.tilt + sway + beat * 0.55);
-				addModelParameter(model, ["ParamAngleY"], style.lift - beat * 0.72);
-				addModelParameter(model, ["ParamAngleX"], pointerFocus.x * 9.5 * trackingWeight, 0.48);
-				addModelParameter(model, ["ParamAngleY"], -pointerFocus.y * 6.5 * trackingWeight, 0.44);
-				addModelParameter(model, ["ParamEyeBallX"], pointerFocus.x * 0.68 * trackingWeight, 0.55);
-				addModelParameter(model, ["ParamEyeBallY"], -pointerFocus.y * 0.46 * trackingWeight, 0.48);
-				syncAccessoryBreathing(model, t, idleProfile);
-				syncAkyuuLoweredArms(model, speechEase);
+			const base = getBaseCharacterId();
+			const style = getStyle();
+			const energy = style.tempo;
+			const beat = dialogue[base].style === "beat" ? Math.sin((now - idleStartedAt) * 0.012) : 0;
+			const t = (now - idleStartedAt) / 1000 * energy;
+			const idleProfile = getIdleProfile();
+			const sway = Math.sin(t * 1.45) * style.sway;
+			const rest = pointerFocus.facing * (1 - Math.abs(pointerFocus.headX)) * (1 - speechEase * 0.65);
+			setModelParameter(model, ["ParamBreath"], 0.5 + Math.sin(t * 1.25) * 0.25);
+			addModelParameter(model, ["ParamBodyAngleX"], rest * 1.35 + (idleProfile.bodyX ?? 0));
+			addModelParameter(model, ["ParamBodyAngleY"], beat * 0.65 + Math.sin(t * 1.1) * 0.54 + (idleProfile.bodyY ?? 0));
+			addModelParameter(model, ["ParamBodyAngleZ"], sway * 1.15 + (idleProfile.bodyZ ?? 0));
+			addModelParameter(model, ["ParamAngleX"], rest * 4);
+			addModelParameter(model, ["ParamAngleZ"], style.tilt + sway * 1.35 + beat * 0.75 + (idleProfile.angleZ ?? 0));
+			addModelParameter(model, ["ParamAngleY"], style.lift - beat * 1.05);
+			setModelParameter(model, ["ParamEyeBallX"], pointerFocus.x * 0.74);
+			setModelParameter(model, ["ParamEyeBallY"], pointerFocus.y * 0.58);
+			syncAccessories(model, t, base, idleProfile, speechEase, beat, profile?.gesture.wing ?? 0);
+			syncAkyuuLoweredArms(model, speechEase);
 			if (profile) {
 				const wave =
 					Math.sin((now - speechProfileStartedAt) / 130 + gestureSeed) * 0.5 +
@@ -1818,71 +1859,21 @@ const voiceData = Object.fromEntries(
 				const tilt = profile.mood === "curious" ? 2 : profile.mood === "cute" ? -3 : 0;
 				addModelParameter(model, ["ParamAngleY"], (lift - nod) * speechEase);
 				addModelParameter(model, ["ParamAngleZ"], tilt * speechEase * style.voice);
-				const pulse = (0.64 + wave * 0.2) * speechEase * energy;
+				const pulse = (0.88 + wave * 0.32) * speechEase * energy;
 
 				addModelParameter(model, ["ParamBodyAngleX"], gesture.bodyX * pulse, 0.32);
 				addModelParameter(model, ["ParamBodyAngleY"], gesture.bodyY * pulse, 0.32);
 				addModelParameter(model, ["ParamBodyAngleZ"], gesture.bodyZ * pulse, 0.32);
-				const wingWave =
-					Math.sin((now - speechProfileStartedAt) / 170 + gestureSeed) * 0.5 + 0.5;
-				const wingPulse = -gesture.wing * (0.42 + wingWave * 0.18) * speechEase;
-				addModelParameter(
-					model,
-					[
-						"ParamWingLZ",
-						"ParamWingLRotation",
-						"ParamWingLEmoRotation",
-						"ParamWingL",
-						"ParamWingLOpen",
-					],
-					wingPulse,
-					0.28,
-				);
-				addModelParameter(
-					model,
-					[
-						"ParamWingRZ",
-						"ParamWingRRotation",
-						"ParamWingREmoRotation",
-						"ParamWingR",
-						"ParamWingROpen",
-					],
-					wingPulse,
-					0.28,
-				);
-					addModelParameter(model, ["ParamWingRotation"], -wingPulse * 0.24, 0.2);
-					const dollSpeechWave =
-						Math.sin((now - speechProfileStartedAt) / 190 + gestureSeed * 0.4) *
-						speechEase *
-						(idleProfile.dollSpeechScale ?? 1);
-				addModelParameter(model, ["ParamDollX"], dollSpeechWave * 1.2, 0.28);
-				addModelParameter(
-					model,
-					["ParamDollY"],
-					Math.cos((now - speechProfileStartedAt) / 230 + gestureSeed) *
-						speechEase *
-						(idleProfile.dollSpeechScale ?? 1) *
-						1.0,
-					0.28,
-				);
-				addModelParameter(model, ["ParamDollAngleX"], dollSpeechWave * 2.4, 0.3);
-				addModelParameter(
-					model,
-					["ParamDollAngleY"],
-					Math.sin((now - speechProfileStartedAt) / 260 + gestureSeed) *
-						speechEase *
-						(idleProfile.dollSpeechScale ?? 1) *
-						1.8,
-					0.28,
-				);
 			}
 
+			const blinkDuration = 175;
 			if (now > nextBlinkAt) {
-				blinkUntil = now + 140;
+				blinkUntil = now + blinkDuration;
 				nextBlinkAt = now + (2400 + Math.random() * 2700) / Math.sqrt(energy);
 			}
 			if (now < blinkUntil) {
-				setModelParameter(model, ["ParamEyeLOpen", "ParamEyeROpen", "ParamEyeOpen"], 0.08);
+				const closure = Math.sin(Math.PI * (blinkUntil - now) / blinkDuration);
+				setModelParameter(model, ["ParamEyeLOpen", "ParamEyeROpen", "ParamEyeOpen"], 1 - 0.96 * closure);
 			}
 		};
 
@@ -1901,19 +1892,12 @@ const voiceData = Object.fromEntries(
 		};
 
 
-			const isPoseParameterId = (id) => {
-				const isBodyPoseParameter =
-					/(arm|shoulder|wrist|sleeve|wing)/i.test(id) &&
-					!/drawing/i.test(id);
-				const isHandLayerParameter =
-					/hand(?:grip|open|angle|order)/i.test(id);
-				const isAccessoryLayerParameter =
-					/(doll|chain|whisp|wisp|ear).*order|order.*(doll|chain|whisp|wisp|ear)/i.test(id);
-				return (
-					(isBodyPoseParameter || isHandLayerParameter || isAccessoryLayerParameter) &&
-					!/frill/i.test(id)
-				);
-			};
+		// Props are authored with the grip. Preserve their offsets, depth and
+		// orientation from the same frame; do not float them independently.
+		const isPoseParameterId = (id) =>
+			((/arm|shoulder|wrist|sleeve/i.test(id) || /^ParamWing/.test(id)) && !/drawing|frill/i.test(id)) ||
+			/hand(?:grip|open|angle|order)|finger(?:bend|order)|ear.*order/i.test(id) ||
+			/^Param(?:Book|Gun|Fan|Camera|Item|Violin|Keyboard|Shield|Sword|Spear|Stick|Umbrella|Onusa|ShideZ|Doll|Chain|Ring|Sowl|Soul|RatBody|BC|(?:Left|Right)(?:Rings|Tube|Feather|Cape|Cuff))/.test(id);
 
 		// Use a single authored frame for hands, arms and layer order. Never blend
 		// incompatible hand sprites or mix a costume with another model's pose.
@@ -2001,15 +1985,16 @@ const voiceData = Object.fromEntries(
 			}
 		};
 
-			canvas.addEventListener("click", triggerLive2DInteraction);
-			window.addEventListener("pointermove", (event) => {
-				if (event.clientX === pointerFocus.clientX && event.clientY === pointerFocus.clientY) return;
-				pointerFocus.clientX = event.clientX;
-				pointerFocus.clientY = event.clientY;
-				pointerFocus.targetX = clamp((event.clientX / window.innerWidth - 0.5) * 2, -1, 1);
-				pointerFocus.targetY = clamp((event.clientY / window.innerHeight - 0.5) * 2, -1, 1);
-				pointerFocus.lastAt = performance.now();
-			});
+		canvas.addEventListener("click", triggerLive2DInteraction);
+		window.addEventListener("pointermove", (event) => {
+			if (event.pointerType === "touch") return;
+			pointerFocus.clientX = event.clientX;
+			pointerFocus.clientY = event.clientY;
+			pointerFocus.active = true;
+		});
+		const releaseFocus = () => { pointerFocus.active = false; };
+		document.documentElement.addEventListener("pointerleave", releaseFocus);
+		window.addEventListener("blur", releaseFocus);
 
 		const loadModel = async (model = getSelectedModel(), forceReload = false) => {
 			if (!model?.path) {
@@ -2075,6 +2060,8 @@ const voiceData = Object.fromEntries(
 			app.stage.addChild(loadedModel);
 			widget.classList.add("live2d-ready");
 			live2dModel = loadedModel;
+			accessories = collectAccessories(loadedModel);
+			loadedModel.internalModel.on("beforeMotionUpdate", updateGaze);
 			loadedModel.internalModel.on("beforeModelUpdate", syncExpression);
 			syncPoseParameterLock(loadedModel);
 				syncHandPartLock(loadedModel);
