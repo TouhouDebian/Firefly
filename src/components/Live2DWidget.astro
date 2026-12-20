@@ -108,8 +108,10 @@ const voiceData = Object.fromEntries(
 		right: max(0.75rem, env(safe-area-inset-right));
 		bottom: max(0.75rem, env(safe-area-inset-bottom));
 		z-index: 60;
-		width: clamp(150px, 15vw, 230px);
-		height: clamp(225px, 24.5vw, 345px);
+		--base-width: clamp(150px, 15vw, 230px);
+		--stage-height: min(clamp(225px, 24.5vw, 345px), 100dvh - 24px);
+		width: clamp(var(--base-width), var(--stage-height) * var(--outfit-aspect, 0), var(--base-width) * 1.28);
+		height: var(--stage-height);
 		pointer-events: none;
 		transform: translate3d(0, 0, 0);
 		touch-action: none;
@@ -602,7 +604,7 @@ const voiceData = Object.fromEntries(
 			warm:    { tempo: 0.86, sway: 0.82, tilt: 1,    lift: 0,   nod: 2.0, voice: 0.89 },
 			play:    { tempo: 1.04, sway: 1.14, tilt: 2,    lift: 0.6, nod: 1.6, voice: 0.91 },
 			spark:   { tempo: 1.22, sway: 0.97, tilt: -0.8, lift: 1.2, nod: 2.8, voice: 1.00 },
-			beat:    { tempo: 1.08, sway: 1.05, tilt: 0.5,  lift: 0.8, nod: 2.1, voice: 1.00 },
+			beat:    { tempo: 0.94, sway: 0.82, tilt: 0.5,  lift: 0.8, nod: 1.8, voice: 1.00 },
 		};
 		const getStyle = () => styles[dialogue[getBaseCharacterId()].style];
 		const characterIdleProfiles = {
@@ -1832,18 +1834,20 @@ const voiceData = Object.fromEntries(
 			const base = getBaseCharacterId();
 			const style = getStyle();
 			const energy = style.tempo;
-			const beat = dialogue[base].style === "beat" ? Math.sin((now - idleStartedAt) * 0.012) : 0;
 			const t = (now - idleStartedAt) / 1000 * energy;
 			const idleProfile = getIdleProfile();
+			// Only the instruments and feathers mark time. Keep the torso on the
+			// ordinary breathing cycle so every note doesn't jolt the whole model.
+			const beat = style === styles.beat ? Math.sin(t * 3.2) : 0;
 			const sway = Math.sin(t * 1.45) * style.sway;
 			const rest = pointerFocus.facing * (1 - Math.abs(pointerFocus.headX)) * (1 - speechEase * 0.65);
 			setModelParameter(model, ["ParamBreath"], 0.5 + Math.sin(t * 1.25) * 0.25);
 			addModelParameter(model, ["ParamBodyAngleX"], rest * 1.35 + (idleProfile.bodyX ?? 0));
-			addModelParameter(model, ["ParamBodyAngleY"], beat * 0.65 + Math.sin(t * 1.1) * 0.54 + (idleProfile.bodyY ?? 0));
+			addModelParameter(model, ["ParamBodyAngleY"], Math.sin(t * 1.1) * 0.54 + (idleProfile.bodyY ?? 0));
 			addModelParameter(model, ["ParamBodyAngleZ"], sway * 1.15 + (idleProfile.bodyZ ?? 0));
 			addModelParameter(model, ["ParamAngleX"], rest * 4);
-			addModelParameter(model, ["ParamAngleZ"], style.tilt + sway * 1.35 + beat * 0.75 + (idleProfile.angleZ ?? 0));
-			addModelParameter(model, ["ParamAngleY"], style.lift - beat * 1.05);
+			addModelParameter(model, ["ParamAngleZ"], style.tilt + sway * 1.35 + (idleProfile.angleZ ?? 0));
+			addModelParameter(model, ["ParamAngleY"], style.lift);
 			setModelParameter(model, ["ParamEyeBallX"], pointerFocus.x * 0.74);
 			setModelParameter(model, ["ParamEyeBallY"], pointerFocus.y * 0.58);
 			syncAccessories(model, t, base, idleProfile, speechEase, beat, profile?.gesture.wing ?? 0);
@@ -1946,6 +1950,48 @@ const voiceData = Object.fromEntries(
 			return xRatio > 0.22 && xRatio < 0.78 && yRatio > 0.05 && yRatio < 0.46;
 		};
 
+		// PIXI's getLocalBounds() returns the artboard, not the drawn silhouette.
+		// Measure the locked pose once, before the first frame. Never reframe on
+		// each beat, blink or gaze change.
+		const measureOutfit = (model) => {
+			const internal = model.internalModel;
+			const core = getCoreModel(model);
+			core.saveParameters();
+			syncPoseParameterLock(model);
+			syncHandPartLock(model);
+			core.update();
+			core.loadParameters();
+
+			const meshes = core.getModel().drawables;
+			let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+			for (let i = 0; i < meshes.count; i++) {
+				if (meshes.opacities[i] < 0.01) continue;
+				const vertices = internal.getDrawableVertices(i);
+				for (let j = 0; j < vertices.length; j += 2) {
+					left = Math.min(left, vertices[j]);
+					right = Math.max(right, vertices[j]);
+					top = Math.min(top, vertices[j + 1]);
+					bottom = Math.max(bottom, vertices[j + 1]);
+				}
+			}
+			const { width, height } = model.getLocalBounds();
+			if (!(right > left && bottom > top)) {
+				return { width, height, left: 0, top: 0, right: width, bottom: height };
+			}
+
+			// Reserve more travel for wings and tails than for vertical breathing.
+			// The scarf ends and long back ribbons can overshoot on a fast turn.
+			const longCloth = currentModelId === "sakuya-event" || currentModelId === "hina";
+			const side = width * (longCloth ? 0.16 : 0.085);
+			const rise = height * 0.035;
+			return {
+				width, height,
+				left: left - side, right: right + side,
+				top: top - rise, bottom: bottom + rise,
+			};
+		};
+
+		let outfit = null;
 		const fitModelToWidget = (model, app) => {
 			if (model !== live2dModel || widget.classList.contains("live2d-hidden")) return;
 			const width = widget.clientWidth;
@@ -1954,23 +2000,17 @@ const voiceData = Object.fromEntries(
 			if (app.screen.width !== width || app.screen.height !== height) {
 				app.renderer.resize(width, height);
 			}
-			model.scale.set(1);
-			model.position.set(0, 0);
-
-			const screenWidth = app.screen.width;
-			const screenHeight = app.screen.height;
-			const bounds = model.getLocalBounds();
-			const modelWidth = Math.max(bounds.width, 1);
-			const modelHeight = Math.max(bounds.height, 1);
+			const { left, top, right, bottom } = outfit;
 			const scale = Math.min(
-				(screenWidth * 0.94) / modelWidth,
-				(screenHeight * 0.97) / modelHeight,
+				height * 0.97 / outfit.height,
+				(width - 2) / (right - left),
+				(height - 2) / (bottom - top),
 			);
-
+			// Keep the usual center and baseline whenever the entire pose fits.
 			model.scale.set(scale);
 			model.position.set(
-				screenWidth / 2 - (bounds.x + bounds.width / 2) * scale,
-				screenHeight / 2 - (bounds.y + bounds.height / 2) * scale,
+				clamp((width - outfit.width * scale) / 2, 1 - left * scale, width - 1 - right * scale),
+				clamp((height - outfit.height * scale) / 2, 1 - top * scale, height - 1 - bottom * scale),
 			);
 		};
 
@@ -2063,12 +2103,11 @@ const voiceData = Object.fromEntries(
 			accessories = collectAccessories(loadedModel);
 			loadedModel.internalModel.on("beforeMotionUpdate", updateGaze);
 			loadedModel.internalModel.on("beforeModelUpdate", syncExpression);
-			syncPoseParameterLock(loadedModel);
-				syncHandPartLock(loadedModel);
-				fitModelToWidget(loadedModel, app);
-				window.requestAnimationFrame(() => fitModelToWidget(loadedModel, app));
-				window.setTimeout(() => fitModelToWidget(loadedModel, app), 2600);
-				window.setTimeout(() => fitModelToWidget(loadedModel, app), 3400);
+			outfit = measureOutfit(loadedModel);
+			const aspect = (outfit.right - outfit.left) / Math.max(outfit.height, outfit.bottom - outfit.top);
+			widget.style.setProperty("--outfit-aspect", String(aspect));
+			restorePosition();
+			fitModelToWidget(loadedModel, app);
 
 			live2dLoaded = true;
 			live2dLoading = false;
