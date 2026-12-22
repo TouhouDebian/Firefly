@@ -1,7 +1,6 @@
 ---
 import { Icon } from "astro-icon/components";
 import { personas } from "../live2d/personas.js";
-import live2dMessages from "../live2d/messages/messages.json";
 import voiceManifest from "../live2d/messages/voices.json";
 import { url } from "../utils/url-utils";
 
@@ -546,7 +545,6 @@ const voiceData = Object.fromEntries(
 	is:inline
 	define:vars={{
 		dialogue,
-		live2dMessages,
 		modelData,
 		voiceData,
 		yukkuriBase: url("/vendor/yukkuri/"),
@@ -1226,11 +1224,13 @@ const voiceData = Object.fromEntries(
 			modelsById.get(modelId)?.base ?? defaultModelId;
 
 		const lastGreeting = new Map();
-		const getCharacterGreeting = (modelId = currentModelId) => {
+		const getCharacterGreeting = (modelId = currentModelId, mood = null) => {
 			const id = getBaseCharacterId(modelId);
 			const lines = dialogue[id].greetings;
 			const options = lines.filter(line => line !== lastGreeting.get(id));
-			const line = options[Math.floor(Math.random() * options.length)] ?? lines[0];
+			const matches = options.filter(line => line.mood === mood);
+			const pool = matches.length ? matches : options;
+			const line = pool[Math.floor(Math.random() * pool.length)] ?? lines[0];
 			lastGreeting.set(id, line);
 			return { text: line[getCurrentLanguage()], mood: line.mood };
 		};
@@ -1256,13 +1256,9 @@ const voiceData = Object.fromEntries(
 		};
 
 		const getOfflineReply = (input) => {
-			const messageIndex = Math.floor(Math.random() * live2dMessages.length);
-			const message = live2dMessages[messageIndex] ?? live2dMessages[0];
-			return {
-				reply: message?.[getCurrentLanguage()] || message?.zh || getChatCopy().error,
-				mood: inferOfflineMood(input),
-				messageIndex,
-			};
+			const mood = inferOfflineMood(input);
+			const line = getCharacterGreeting(currentModelId, mood === "curious" ? null : mood);
+			return { reply: line.text, mood: line.mood };
 		};
 
 		const getArticleContext = () => {
@@ -1407,7 +1403,7 @@ const voiceData = Object.fromEntries(
 				setChatMode("offline");
 				addChatMessage("assistant", `${getChatCopy().error}\n${fallback.reply}`);
 				chatHistory.push({ role: "assistant", content: fallback.reply });
-				showSpokenText(fallback.reply, fallback.mood, fallback.messageIndex);
+				showSpokenText(fallback.reply, fallback.mood);
 			} finally {
 				if (chatPending === request) {
 					chatPending = null;

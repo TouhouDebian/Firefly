@@ -8,7 +8,8 @@ test("each character has distinct bilingual lines and a matching expression", ()
 	const lines = new Set();
 	assert.deepEqual(Object.keys(personas).sort(), characters.map(c => c.name.toLowerCase()).sort());
 	for (const [id, { greetings, direction, style }] of Object.entries(personas)) {
-		assert.ok(greetings.length >= 2 && direction && style, id);
+		assert.equal(greetings.length, id === "reimu" ? 11 : 10, id);
+		assert.ok(direction && style, id);
 		for (const { mood, zh, en } of greetings) {
 			assert.match(mood, /^(curious|happy|cute|annoyed|shy|proud)$/);
 			assert.match(en, /[a-z]/i);

@@ -8,7 +8,7 @@ import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-s
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
 import swup from "@swup/astro";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, fontProviders } from "astro/config";
+import { defineConfig, fontProviders, sharpImageService } from "astro/config";
 import expressiveCode from "astro-expressive-code";
 import icon from "astro-icon";
 import { pluginLanguageLogo } from "ec-lang-logo"; /* Language Logo */
@@ -114,6 +114,9 @@ export default defineConfig({
 
 	// 图像优化配置
 	image: {
+		// Preserve fine details in Markdown screenshots. Explicit component
+		// quality settings still take precedence.
+		service: sharpImageService({ webp: { quality: 94, smartSubsample: true } }),
 		// 组件可自行传入 layout/widths；这里只控制 Markdown 正文图片
 		layout: "none",
 	},

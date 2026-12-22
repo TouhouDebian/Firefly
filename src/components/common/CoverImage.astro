@@ -64,12 +64,12 @@ const lqipProps = isLocal
 		? getLqipProps(src, basePath, true)
 		: getLqipProps(src);
 
-// 列表卡片和文章详情共享同一组封面产物
-const widths = [828];
+// Keep cards light, but let high-density displays use the full post cover.
+const widths = preview ? [828] : [828, 1280, 1664, 2048, 2520];
 const sizes = preview
 	? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
-	: "(max-width: 768px) 100vw, 828px";
-const quality = configQuality;
+	: "(max-width: 1024px) 100vw, min(75vw, 1280px)";
+const quality = preview ? configQuality : Math.max(configQuality, 94);
 
 // 是否显示加载动画
 const showLoading = coverImageConfig.showLoading ?? true;
@@ -115,7 +115,7 @@ const remoteReferrerPolicy =
 			formats={formats}
 			quality={quality}
 			layout={layout}
-			width={828}
+			width={preview ? 828 : 1280}
 			widths={widths}
 			sizes={sizes}
 			dataCoverImg={true}
