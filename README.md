@@ -4,7 +4,7 @@
 
 **[blog.thdeb.us.ci](https://blog.thdeb.us.ci/)** · [GitHub Pages](https://touhoudebian.github.io/Firefly/) · [个人主页](https://thdeb.us.ci/)
 
-我在这里收藏东方 Project 的音乐，也写 Debian 和 Linux 笔记。第一次来，可以从[《音乐室开张了》](https://blog.thdeb.us.ci/posts/music-room/)读起。
+我在这里收藏东方Project相关内容，也写 Debian 和 Linux 笔记。
 
 [文章归档](https://blog.thdeb.us.ci/archive/) · [标签](https://blog.thdeb.us.ci/tags/) · [音乐室](https://blog.thdeb.us.ci/music/) · [留言板](https://blog.thdeb.us.ci/guestbook/) · [关于我](https://blog.thdeb.us.ci/about/)
 
