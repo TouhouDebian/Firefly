@@ -132,7 +132,18 @@ function extractImages(memo: Memo, memosApiUrl: string): DynamicImage[] {
 		}
 	}
 
-	return images;
+	// 正文和附件列表可能引用同一文件，正文 URL 通常不带文件名。
+	const prefix = `${memosApiUrl}/file/attachments/`;
+	const seen = new Set<string>();
+	return images.filter(({ src }) => {
+		const id = src.startsWith(prefix)
+			? src.slice(prefix.length).split(/[/?#]/, 1)[0]
+			: undefined;
+		const key = id ? `attachment:${id}` : src;
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
 }
 
 // 请求去重缓存，避免同页面多个组件重复请求
