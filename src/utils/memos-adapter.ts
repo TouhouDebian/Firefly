@@ -122,7 +122,7 @@ function extractImages(memo: Memo, memosApiUrl: string): DynamicImage[] {
 				const attachmentId = attachment.name.split("/").pop() || "";
 				const src =
 					attachment.externalLink ||
-					`${memosApiUrl}/file/attachments/${attachmentId}/${attachment.filename}`;
+					`${memosApiUrl}/file/attachments/${attachmentId}/${encodeURIComponent(attachment.filename)}`;
 				images.push({
 					alt: attachment.filename,
 					src,
@@ -159,18 +159,15 @@ async function fetchMemosInternal(
 	memosApiUrl: string,
 	options?: { pageSize?: number; maxPages?: number; parent?: string },
 ): Promise<DynamicEntry[]> {
-	const pageSize = options?.pageSize || 10000;
+	const pageSize = options?.pageSize || 100;
 	const maxPages = options?.maxPages || 10;
 	const parent = options?.parent || "";
 	const allMemos: Memo[] = [];
 	let pageToken = "";
 
 	for (let page = 0; page < maxPages; page++) {
-		const url = new URL(`${memosApiUrl}/api/v1/memos`);
+		const url = new URL(`${memosApiUrl}/api/memos`);
 		url.searchParams.set("pageSize", String(pageSize));
-		if (parent) {
-			url.searchParams.set("parent", parent);
-		}
 		if (pageToken) {
 			url.searchParams.set("pageToken", pageToken);
 		}
@@ -192,14 +189,13 @@ async function fetchMemosInternal(
 		pageToken = data.nextPageToken;
 	}
 
-	// Memos 的 ListMemos API 并不会按 parent 过滤 creator（实测带不带 parent 返回结果一致），
-	// 因此这里在客户端按 creator 二次过滤，确保只显示指定用户的动态
+	// 仅展示指定作者的公开动态。
 	const userFilteredMemos = parent
 		? allMemos.filter((memo) => memo.creator === parent)
 		: allMemos;
 
 	return userFilteredMemos
-		.filter((memo) => memo.state === "NORMAL")
+		.filter((memo) => memo.state === "NORMAL" && memo.visibility === "PUBLIC")
 		.map((memo) => {
 			const id = memo.name.split("/").pop() || "";
 			const published = new Date(memo.createTime).getTime();

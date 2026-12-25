@@ -14,6 +14,7 @@ const getDynamicNavBarConfig = (): NavBarConfig => ({
 		LinkPresets.Home,
 		LinkPresets.Archive,
 		LinkPresets.Tags,
+		LinkPresets.Dynamic,
 		{ name: "音乐", url: "/music/", icon: "material-symbols:music-note" },
 		LinkPresets.Guestbook,
 		LinkPresets.About,
